@@ -49,13 +49,13 @@ The audit trail is the point of the product, so it is the part the design bends 
 
 ## Tech stack
 
-| Layer    | Choice                                                                                                |
-| -------- | ----------------------------------------------------------------------------------------------------- |
-| Database | PostgreSQL 16, Flyway migrations                                                                      |
-| API      | Node 20, TypeScript 5.9, Express 5, Sequelize 6 (`sequelize-typescript`), Zod 4                       |
-| Web      | React 19, TypeScript, Vite 8, React Router 7, TanStack Query 5, React Hook Form + Zod, Tailwind CSS 4 |
-| Tests    | Jest + Supertest (API), Vitest + Testing Library (web)                                                |
-| Tooling  | npm workspaces, ESLint 10, Prettier 3, Docker Compose                                                 |
+| Layer    | Choice                                                                                                               |
+| -------- | -------------------------------------------------------------------------------------------------------------------- |
+| Database | PostgreSQL 16, Flyway migrations                                                                                     |
+| API      | Node 20, TypeScript 5.9, Express 5, Sequelize 6 (`sequelize-typescript`), Zod 4                                      |
+| Web      | React 19, TypeScript, Vite 8, React Router 7, TanStack Query 5, React Hook Form + Zod, Material UI 9, Tailwind CSS 4 |
+| Tests    | Jest + Supertest (API), Vitest + Testing Library (web)                                                               |
+| Tooling  | npm workspaces, ESLint 10, Prettier 3, Docker Compose                                                                |
 
 ## Architecture
 
@@ -99,7 +99,8 @@ apps/api/
 
 apps/web/
   src/
-    components/ui/             button, badge, field, table, overlay, toast
+    components/ui/             MUI wrappers: form fields, status chip, dialog/drawer, states, toast
+    theme/                     the MUI theme — palette, density, component defaults
     components/                AuditTimeline, Pagination, forms, drawer
     pages/  layouts/  router/
     hooks/                     TanStack Query hooks

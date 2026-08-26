@@ -1,21 +1,31 @@
-import { Link } from "react-router-dom";
+import { Link as RouterLink } from "react-router-dom";
+import Button from "@mui/material/Button";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
 
 export function NotFoundPage() {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 py-24 text-center">
-      <p className="text-[11px] font-semibold tracking-wider text-ink-faint uppercase">Error 404</p>
-      <h1 className="text-xl font-semibold tracking-tight text-ink">Page not found</h1>
-      <p className="max-w-sm text-[13px] text-ink-muted">
-        The page you are looking for does not exist or has been moved.
-      </p>
-      {/* A link, styled to match the primary button — nesting an anchor inside a
-          <button> would be invalid markup and confuse assistive technology. */}
-      <Link
-        to="/equipment"
-        className="mt-2 inline-flex h-9 items-center justify-center rounded-[--radius-control] border border-primary bg-primary px-3.5 text-sm font-medium text-white transition-colors hover:bg-primary-hover"
+    <Stack spacing={1.5} sx={{ alignItems: "center", py: 12, textAlign: "center" }}>
+      <Typography
+        variant="caption"
+        sx={{
+          fontWeight: 600,
+          letterSpacing: "0.06em",
+          textTransform: "uppercase",
+          color: "text.disabled",
+        }}
       >
+        Error 404
+      </Typography>
+      <Typography variant="h1" component="h1">
+        Page not found
+      </Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 380 }}>
+        The page you are looking for does not exist or has been moved.
+      </Typography>
+      <Button component={RouterLink} to="/equipment" variant="contained" sx={{ mt: 1 }}>
         Back to equipment
-      </Link>
-    </div>
+      </Button>
+    </Stack>
   );
 }

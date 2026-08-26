@@ -2,9 +2,10 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Overlay } from "./ui/Overlay";
-import { Button } from "./ui/Button";
-import { Field, Select, TextInput } from "./ui/Field";
+import Button from "@mui/material/Button";
+import Stack from "@mui/material/Stack";
+import { Modal } from "./ui/Panel";
+import { SelectInput, TextInput } from "./ui/FormField";
 import { useToast } from "./ui/Toast";
 import { useCreateEquipment, useUpdateEquipment } from "@/hooks/useEquipment";
 import { ApiError } from "@/services/apiClient";
@@ -27,6 +28,11 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
+const STATUS_OPTIONS = [
+  { value: "ACTIVE", label: "Active" },
+  { value: "RETIRED", label: "Retired" },
+];
+
 export function EquipmentFormModal({
   open,
   onClose,
@@ -42,7 +48,6 @@ export function EquipmentFormModal({
   const updateMutation = useUpdateEquipment();
 
   const isEditing = Boolean(equipment);
-  const mutation = isEditing ? updateMutation : createMutation;
 
   const {
     register,
@@ -113,10 +118,10 @@ export function EquipmentFormModal({
     }
   });
 
-  const busy = isSubmitting || mutation.isPending;
+  const busy = isSubmitting || createMutation.isPending || updateMutation.isPending;
 
   return (
-    <Overlay
+    <Modal
       open={open}
       onClose={onClose}
       title={isEditing ? "Edit equipment" : "Add equipment"}
@@ -127,60 +132,49 @@ export function EquipmentFormModal({
       }
       footer={
         <>
-          <Button onClick={onClose} disabled={busy}>
+          <Button variant="outlined" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={onSubmit} loading={busy}>
+          <Button variant="contained" onClick={onSubmit} loading={busy}>
             {isEditing ? "Save changes" : "Add equipment"}
           </Button>
         </>
       }
     >
-      <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
-        <Field label="Name" required error={errors.name?.message}>
-          {(ids) => (
-            <TextInput
-              ids={ids}
-              placeholder="Mixing Machine A"
-              autoComplete="off"
-              {...register("name")}
-            />
-          )}
-        </Field>
+      <Stack component="form" spacing={2.5} onSubmit={onSubmit} noValidate>
+        <TextInput
+          label="Name"
+          required
+          placeholder="Mixing Machine A"
+          autoComplete="off"
+          error={errors.name?.message}
+          {...register("name")}
+        />
 
-        <Field
+        <TextInput
           label="Code"
           required
+          placeholder="MIX-001"
+          autoComplete="off"
           hint="The identifier used on the plant floor. Stored in uppercase."
           error={errors.code?.message}
-        >
-          {(ids) => (
-            <TextInput
-              ids={ids}
-              placeholder="MIX-001"
-              autoComplete="off"
-              className="font-mono uppercase"
-              {...register("code")}
-            />
-          )}
-        </Field>
+          sx={{
+            "& input": { textTransform: "uppercase", fontFamily: "ui-monospace, Menlo, monospace" },
+          }}
+          {...register("code")}
+        />
 
-        <Field
+        <SelectInput
           label="Status"
+          options={STATUS_OPTIONS}
           hint="Retired equipment stays visible with its full history, but is out of service."
           error={errors.status?.message}
-        >
-          {(ids) => (
-            <Select ids={ids} {...register("status")}>
-              <option value="ACTIVE">Active</option>
-              <option value="RETIRED">Retired</option>
-            </Select>
-          )}
-        </Field>
+          {...register("status")}
+        />
 
         {/* Lets Enter submit the form without a visible duplicate button. */}
-        <button type="submit" className="hidden" aria-hidden="true" tabIndex={-1} />
-      </form>
-    </Overlay>
+        <button type="submit" hidden aria-hidden tabIndex={-1} />
+      </Stack>
+    </Modal>
   );
 }

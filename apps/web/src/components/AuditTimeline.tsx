@@ -1,4 +1,9 @@
-import { Badge } from "./ui/Badge";
+import Box from "@mui/material/Box";
+import Chip from "@mui/material/Chip";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
+import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
+import { AUDIT_COLORS } from "@/theme";
 import { formatDateTime } from "@/lib/format";
 import {
   actionLabel,
@@ -18,8 +23,8 @@ import type { AuditEntry, FieldChange } from "@/types/api";
  * screen, field keys become sentence-case labels, enum values become words, and
  * timestamps are formatted unambiguously.
  *
- * Old and new values are distinguished by weight and colour rather than by
- * colour alone, and the arrow between them is real text for a screen reader
+ * Old and new values are distinguished by weight and colour rather than colour
+ * alone, and the arrow between them carries real text for a screen reader
  * ("changed to"), so the transition survives being read aloud.
  */
 
@@ -31,43 +36,91 @@ function displayValue(field: string, value: string | null): string {
   return value;
 }
 
-function ChangeRow({ field, change }: { field: string; change: FieldChange }) {
-  const oldValue = displayValue(field, change.old);
-  const newValue = displayValue(field, change.new);
+function ValueChip({ value, variant }: { value: string | null; variant: "old" | "new" }) {
+  if (value === null) {
+    return (
+      <Typography variant="body2" sx={{ color: "text.disabled", fontStyle: "italic" }}>
+        Empty
+      </Typography>
+    );
+  }
+
+  const isOld = variant === "old";
 
   return (
-    <div className="grid grid-cols-[7.5rem_1fr] items-baseline gap-x-3 gap-y-1 py-1.5 max-sm:grid-cols-1">
-      <dt className="text-[11px] font-semibold tracking-wider text-ink-faint uppercase">
+    <Box
+      component="span"
+      sx={{
+        px: 0.75,
+        py: 0.25,
+        borderRadius: 1,
+        fontSize: "0.8125rem",
+        color: isOld ? AUDIT_COLORS.oldFg : AUDIT_COLORS.newFg,
+        bgcolor: isOld ? AUDIT_COLORS.oldBg : AUDIT_COLORS.newBg,
+        fontWeight: isOld ? 400 : 500,
+        textDecoration: isOld ? "line-through" : "none",
+        textDecorationColor: isOld ? "rgba(107,114,128,0.4)" : undefined,
+      }}
+    >
+      {value}
+    </Box>
+  );
+}
+
+function ChangeRow({ field, change }: { field: string; change: FieldChange }) {
+  return (
+    <Box
+      sx={{
+        display: "grid",
+        gridTemplateColumns: { xs: "1fr", sm: "7.5rem 1fr" },
+        columnGap: 1.5,
+        rowGap: 0.5,
+        py: 0.75,
+        alignItems: "baseline",
+      }}
+    >
+      <Typography
+        component="dt"
+        variant="caption"
+        sx={{
+          fontWeight: 600,
+          letterSpacing: "0.06em",
+          textTransform: "uppercase",
+          color: "text.disabled",
+        }}
+      >
         {fieldLabel(field)}
-      </dt>
+      </Typography>
 
-      <dd className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span
-          className={
-            change.old === null
-              ? "text-[13px] text-ink-faint italic"
-              : "rounded bg-audit-old-bg px-1.5 py-0.5 text-[13px] text-audit-old-fg line-through decoration-audit-old-fg/40"
-          }
+      <Stack
+        component="dd"
+        direction="row"
+        spacing={1}
+        sx={{ alignItems: "baseline", flexWrap: "wrap", m: 0 }}
+      >
+        <ValueChip
+          value={change.old === null ? null : displayValue(field, change.old)}
+          variant="old"
+        />
+        <ArrowForwardIcon sx={{ fontSize: 14, color: "text.disabled" }} aria-hidden />
+        <Box
+          component="span"
+          sx={{
+            position: "absolute",
+            width: 1,
+            height: 1,
+            overflow: "hidden",
+            clip: "rect(0 0 0 0)",
+          }}
         >
-          {change.old === null ? "Empty" : oldValue}
-        </span>
-
-        <span className="text-ink-faint" aria-hidden="true">
-          →
-        </span>
-        <span className="sr-only">changed to</span>
-
-        <span
-          className={
-            change.new === null
-              ? "text-[13px] text-ink-faint italic"
-              : "rounded bg-audit-new-bg px-1.5 py-0.5 text-[13px] font-medium text-audit-new-fg"
-          }
-        >
-          {change.new === null ? "Empty" : newValue}
-        </span>
-      </dd>
-    </div>
+          changed to
+        </Box>
+        <ValueChip
+          value={change.new === null ? null : displayValue(field, change.new)}
+          variant="new"
+        />
+      </Stack>
+    </Box>
   );
 }
 
@@ -75,54 +128,98 @@ function TimelineEntry({ entry, isLast }: { entry: AuditEntry; isLast: boolean }
   // Not Object.entries: JSONB returns keys in its own storage order, not the
   // order they were written in. See orderChangeEntries.
   const fields = orderChangeEntries(entry.changes);
+  const isCreation = entry.action === "CREATED";
 
   return (
-    <li className="relative flex gap-3.5 pb-5 last:pb-0">
+    <Box
+      component="li"
+      sx={{ display: "flex", gap: 1.75, pb: isLast ? 0 : 2.5, position: "relative" }}
+    >
       {/* The connecting rail, stopping at the final entry. */}
       {!isLast && (
-        <span className="absolute top-6 bottom-0 left-[7px] w-px bg-subtle" aria-hidden="true" />
+        <Box
+          aria-hidden
+          sx={{
+            position: "absolute",
+            top: 22,
+            bottom: 0,
+            left: 6.5,
+            width: "1px",
+            bgcolor: "divider",
+          }}
+        />
       )}
 
-      <span
-        className={
-          entry.action === "CREATED"
-            ? "relative z-10 mt-1 size-3.5 shrink-0 rounded-full border-2 border-primary bg-surface"
-            : "relative z-10 mt-1 size-3.5 shrink-0 rounded-full border-2 border-strong bg-surface"
-        }
-        aria-hidden="true"
+      <Box
+        aria-hidden
+        sx={{
+          mt: 0.75,
+          flexShrink: 0,
+          width: 14,
+          height: 14,
+          borderRadius: "50%",
+          border: 2,
+          borderColor: isCreation ? "primary.main" : "#cdd2d9",
+          bgcolor: "background.paper",
+          position: "relative",
+          zIndex: 1,
+        }}
       />
 
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <Badge tone={entry.action === "CREATED" ? "primary" : "neutral"}>
-            {actionLabel(entry.action)}
-          </Badge>
-          <span className="text-[13px] font-medium text-ink">{entry.changedBy}</span>
-          <time
+      <Box sx={{ minWidth: 0, flex: 1 }}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
+          <Chip
+            size="small"
+            label={actionLabel(entry.action)}
+            sx={
+              isCreation
+                ? { color: "primary.main", bgcolor: "primary.light", borderColor: "divider" }
+                : { color: "text.secondary", bgcolor: "#f4f5f7", borderColor: "divider" }
+            }
+          />
+          <Typography variant="body2" sx={{ fontWeight: 500 }}>
+            {entry.changedBy}
+          </Typography>
+          <Typography
+            component="time"
             dateTime={entry.changedAt}
-            className="text-xs text-ink-faint"
+            variant="caption"
+            color="text.disabled"
             title={new Date(entry.changedAt).toString()}
           >
             {formatDateTime(entry.changedAt)}
-          </time>
-        </div>
+          </Typography>
+        </Stack>
 
-        <dl className="mt-2 divide-y divide-subtle/70 rounded-md border border-subtle bg-surface-sunken/50 px-3 py-1">
+        <Box
+          component="dl"
+          sx={{
+            mt: 1,
+            m: 0,
+            px: 1.5,
+            py: 0.5,
+            border: 1,
+            borderColor: "divider",
+            borderRadius: 1,
+            bgcolor: "#fafbfc",
+            "& > *:not(:last-child)": { borderBottom: 1, borderColor: "divider" },
+          }}
+        >
           {fields.map(([field, change]) => (
             <ChangeRow key={field} field={field} change={change} />
           ))}
-        </dl>
-      </div>
-    </li>
+        </Box>
+      </Box>
+    </Box>
   );
 }
 
 export function AuditTimeline({ entries }: { entries: AuditEntry[] }) {
   return (
-    <ol className="list-none">
+    <Box component="ol" sx={{ listStyle: "none", m: 0, p: 0 }}>
       {entries.map((entry, index) => (
         <TimelineEntry key={entry.id} entry={entry} isLast={index === entries.length - 1} />
       ))}
-    </ol>
+    </Box>
   );
 }

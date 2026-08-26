@@ -1,4 +1,9 @@
 import type { ReactNode } from "react";
+import Box from "@mui/material/Box";
+import Paper from "@mui/material/Paper";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
+import CheckIcon from "@mui/icons-material/Check";
 
 /**
  * The shell for signing in and signing up.
@@ -19,40 +24,59 @@ export function AuthLayout({
   footer: ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center px-4 py-10">
-      <div className="w-full max-w-sm">
-        <div className="mb-6 flex flex-col items-center gap-2.5 text-center">
-          <span
-            className="flex size-9 items-center justify-center rounded-lg bg-primary text-white"
-            aria-hidden="true"
+    <Box
+      sx={{
+        minHeight: "100vh",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        px: 2,
+        py: 5,
+      }}
+    >
+      <Box sx={{ width: "100%", maxWidth: 380 }}>
+        <Stack spacing={1.25} sx={{ alignItems: "center", mb: 3, textAlign: "center" }}>
+          <Box
+            aria-hidden
+            sx={{
+              width: 36,
+              height: 36,
+              borderRadius: 2,
+              bgcolor: "primary.main",
+              color: "primary.contrastText",
+              display: "grid",
+              placeItems: "center",
+            }}
           >
-            <svg viewBox="0 0 20 20" className="size-5" fill="none">
-              <path
-                d="M4 10.5 8 14.5 16 6"
-                stroke="currentColor"
-                strokeWidth="2.25"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </span>
-          <div>
-            <h1 className="text-lg font-semibold tracking-tight text-ink">CleanTrack</h1>
-            <p className="text-[13px] text-ink-muted">Equipment Cleaning &amp; Audit Management</p>
-          </div>
-        </div>
+            <CheckIcon sx={{ fontSize: 22 }} />
+          </Box>
+          <Box>
+            <Typography variant="h1" component="h1" sx={{ fontSize: "1.125rem" }}>
+              CleanTrack
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Equipment Cleaning &amp; Audit Management
+            </Typography>
+          </Box>
+        </Stack>
 
-        <div className="rounded-xl border border-subtle bg-surface p-6 shadow-sm">
-          <div className="mb-5">
-            <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
-            <p className="mt-0.5 text-[13px] text-ink-muted">{description}</p>
-          </div>
-
+        <Paper variant="outlined" sx={{ p: 3, borderRadius: 3 }}>
+          <Box sx={{ mb: 2.5 }}>
+            <Typography variant="h2" component="h2">
+              {title}
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
+              {description}
+            </Typography>
+          </Box>
           {children}
-        </div>
+        </Paper>
 
-        <p className="mt-4 text-center text-[13px] text-ink-muted">{footer}</p>
-      </div>
-    </div>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 2, textAlign: "center" }}>
+          {footer}
+        </Typography>
+      </Box>
+    </Box>
   );
 }

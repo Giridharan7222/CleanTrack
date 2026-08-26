@@ -2,9 +2,10 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Overlay } from "./ui/Overlay";
-import { Button } from "./ui/Button";
-import { Field, Select, TextArea, TextInput } from "./ui/Field";
+import Button from "@mui/material/Button";
+import Stack from "@mui/material/Stack";
+import { Modal } from "./ui/Panel";
+import { SelectInput, TextArea, TextInput } from "./ui/FormField";
 import { useToast } from "./ui/Toast";
 import { useCreateCleaningRecord, useUpdateCleaningRecord } from "@/hooks/useCleaningRecords";
 import { useAuth } from "@/hooks/useAuth";
@@ -37,14 +38,13 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
+const STATUS_OPTIONS = [
+  { value: "PENDING", label: "Pending" },
+  { value: "VERIFIED", label: "Verified" },
+];
+
 /** Common methods, offered as suggestions without restricting free text. */
-const METHOD_SUGGESTIONS = [
-  "CIP",
-  "Manual Scrub",
-  "COP",
-  "Solvent Rinse",
-  "Steam Sterilisation",
-] as const;
+const METHOD_SUGGESTIONS = ["CIP", "Manual Scrub", "COP", "Solvent Rinse", "Steam Sterilisation"];
 
 export function CleaningRecordFormModal({
   open,
@@ -75,13 +75,7 @@ export function CleaningRecordFormModal({
     formState: { errors, isSubmitting, dirtyFields },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: {
-      cleanedBy: "",
-      cleanedAt: "",
-      method: "",
-      notes: "",
-      status: "PENDING",
-    },
+    defaultValues: { cleanedBy: "", cleanedAt: "", method: "", notes: "", status: "PENDING" },
   });
 
   useEffect(() => {
@@ -171,7 +165,7 @@ export function CleaningRecordFormModal({
   const busy = isSubmitting || createMutation.isPending || updateMutation.isPending;
 
   return (
-    <Overlay
+    <Modal
       open={open}
       onClose={onClose}
       title={isEditing ? "Edit cleaning record" : "Add cleaning record"}
@@ -182,78 +176,69 @@ export function CleaningRecordFormModal({
       }
       footer={
         <>
-          <Button onClick={onClose} disabled={busy}>
+          <Button variant="outlined" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={onSubmit} loading={busy}>
+          <Button variant="contained" onClick={onSubmit} loading={busy}>
             {isEditing ? "Save changes" : "Add record"}
           </Button>
         </>
       }
     >
-      <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
-        <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
-          <Field
+      <Stack component="form" spacing={2.5} onSubmit={onSubmit} noValidate>
+        <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+          <TextInput
             label="Cleaned by"
             required
+            autoComplete="off"
             hint="The operator who performed the cleaning."
             error={errors.cleanedBy?.message}
-          >
-            {(ids) => <TextInput ids={ids} autoComplete="off" {...register("cleanedBy")} />}
-          </Field>
+            {...register("cleanedBy")}
+          />
+          <TextInput
+            label="Cleaned at"
+            required
+            type="datetime-local"
+            error={errors.cleanedAt?.message}
+            {...register("cleanedAt")}
+          />
+        </Stack>
 
-          <Field label="Cleaned at" required error={errors.cleanedAt?.message}>
-            {(ids) => <TextInput ids={ids} type="datetime-local" {...register("cleanedAt")} />}
-          </Field>
-        </div>
+        <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+          <TextInput
+            label="Method"
+            required
+            placeholder="CIP"
+            autoComplete="off"
+            error={errors.method?.message}
+            slotProps={{ htmlInput: { list: "cleaning-methods" } }}
+            {...register("method")}
+          />
+          <SelectInput
+            label="Status"
+            options={STATUS_OPTIONS}
+            error={errors.status?.message}
+            {...register("status")}
+          />
+        </Stack>
 
-        <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
-          <Field label="Method" required error={errors.method?.message}>
-            {(ids) => (
-              <>
-                <TextInput
-                  ids={ids}
-                  list="cleaning-methods"
-                  placeholder="CIP"
-                  autoComplete="off"
-                  {...register("method")}
-                />
-                <datalist id="cleaning-methods">
-                  {METHOD_SUGGESTIONS.map((method) => (
-                    <option key={method} value={method} />
-                  ))}
-                </datalist>
-              </>
-            )}
-          </Field>
+        <datalist id="cleaning-methods">
+          {METHOD_SUGGESTIONS.map((method) => (
+            <option key={method} value={method} />
+          ))}
+        </datalist>
 
-          <Field label="Status" error={errors.status?.message}>
-            {(ids) => (
-              <Select ids={ids} {...register("status")}>
-                <option value="PENDING">Pending</option>
-                <option value="VERIFIED">Verified</option>
-              </Select>
-            )}
-          </Field>
-        </div>
-
-        <Field
+        <TextArea
           label="Notes"
+          minRows={4}
+          placeholder="Rinse water conductivity within specification."
           hint="Optional — observations, deviations, follow-up actions."
           error={errors.notes?.message}
-        >
-          {(ids) => (
-            <TextArea
-              ids={ids}
-              rows={4}
-              placeholder="Rinse water conductivity within specification."
-              {...register("notes")}
-            />
-          )}
-        </Field>
+          {...register("notes")}
+        />
 
-        <button type="submit" className="hidden" aria-hidden="true" tabIndex={-1} />
-      </form>
-    </Overlay>
+        <button type="submit" hidden aria-hidden tabIndex={-1} />
+      </Stack>
+    </Modal>
   );
 }

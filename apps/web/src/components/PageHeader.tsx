@@ -1,5 +1,10 @@
-import { Link } from "react-router-dom";
 import type { ReactNode } from "react";
+import { Link as RouterLink } from "react-router-dom";
+import Box from "@mui/material/Box";
+import Breadcrumbs from "@mui/material/Breadcrumbs";
+import Link from "@mui/material/Link";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
 
 export function PageHeader({
   title,
@@ -14,46 +19,63 @@ export function PageHeader({
   meta?: ReactNode;
 }) {
   return (
-    <header className="mb-5 flex flex-wrap items-start justify-between gap-4">
-      <div className="min-w-0">
-        <h1 className="text-xl font-semibold tracking-tight text-ink">{title}</h1>
-        {meta && <div className="mt-1.5 flex flex-wrap items-center gap-2">{meta}</div>}
-        {description && <p className="mt-1 max-w-2xl text-[13px] text-ink-muted">{description}</p>}
-      </div>
-      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
-    </header>
+    <Box
+      component="header"
+      sx={{
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "flex-start",
+        justifyContent: "space-between",
+        gap: 2,
+        mb: 2.5,
+      }}
+    >
+      <Box sx={{ minWidth: 0 }}>
+        <Typography variant="h1" component="h1">
+          {title}
+        </Typography>
+        {meta && (
+          <Stack
+            direction="row"
+            spacing={1.25}
+            sx={{ alignItems: "center", flexWrap: "wrap", mt: 0.75 }}
+          >
+            {meta}
+          </Stack>
+        )}
+        {description && (
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, maxWidth: 640 }}>
+            {description}
+          </Typography>
+        )}
+      </Box>
+      {actions && (
+        <Stack direction="row" spacing={1}>
+          {actions}
+        </Stack>
+      )}
+    </Box>
   );
 }
 
-export function Breadcrumbs({ items }: { items: Array<{ label: string; to?: string }> }) {
+export function PageBreadcrumbs({ items }: { items: Array<{ label: string; to?: string }> }) {
   return (
-    <nav aria-label="Breadcrumb" className="mb-3">
-      <ol className="flex list-none flex-wrap items-center gap-1.5 p-0 text-[13px]">
-        {items.map((item, index) => {
-          const isLast = index === items.length - 1;
+    <Breadcrumbs sx={{ mb: 1.5, fontSize: "0.8125rem" }}>
+      {items.map((item, index) => {
+        const isLast = index === items.length - 1;
 
-          return (
-            <li key={`${item.label}-${index}`} className="flex items-center gap-1.5">
-              {item.to && !isLast ? (
-                <Link to={item.to} className="text-ink-muted hover:text-ink hover:underline">
-                  {item.label}
-                </Link>
-              ) : (
-                // The current page is not a link, and is marked as current for
-                // assistive technology.
-                <span className="font-medium text-ink" aria-current="page">
-                  {item.label}
-                </span>
-              )}
-              {!isLast && (
-                <span className="text-ink-faint" aria-hidden="true">
-                  /
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-    </nav>
+        return item.to && !isLast ? (
+          <Link key={item.label} component={RouterLink} to={item.to} color="text.secondary">
+            {item.label}
+          </Link>
+        ) : (
+          // The current page is not a link, and is marked as current for
+          // assistive technology.
+          <Typography key={item.label} variant="body2" aria-current="page" sx={{ fontWeight: 500 }}>
+            {item.label}
+          </Typography>
+        );
+      })}
+    </Breadcrumbs>
   );
 }

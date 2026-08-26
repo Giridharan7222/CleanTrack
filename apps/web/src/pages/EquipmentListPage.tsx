@@ -1,13 +1,24 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link as RouterLink, useSearchParams } from "react-router-dom";
+import Button from "@mui/material/Button";
+import InputAdornment from "@mui/material/InputAdornment";
+import Link from "@mui/material/Link";
+import Paper from "@mui/material/Paper";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableContainer from "@mui/material/TableContainer";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
+import TextField from "@mui/material/TextField";
+import Tooltip from "@mui/material/Tooltip";
+import SearchIcon from "@mui/icons-material/Search";
 import { PageHeader } from "@/components/PageHeader";
 import { Pagination } from "@/components/Pagination";
 import { EquipmentFormModal } from "@/components/EquipmentFormModal";
-import { Button } from "@/components/ui/Button";
-import { StatusBadge } from "@/components/ui/Badge";
-import { FilterSelect } from "@/components/ui/Field";
-import { EmptyState, ErrorState, SkeletonRows } from "@/components/ui/States";
-import { Table, TableWrap, TBody, TD, TDFull, TH, THead, TR } from "@/components/ui/Table";
+import { StatusChip } from "@/components/ui/StatusChip";
+import { FilterSelect } from "@/components/ui/FormField";
+import { EmptyState, ErrorState, SkeletonRows, TableStateRow } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
 import { useDeleteEquipment, useEquipmentList } from "@/hooks/useEquipment";
 import { formatRelative } from "@/lib/format";
@@ -16,6 +27,12 @@ import type { Equipment, EquipmentStatus } from "@/types/api";
 
 const COLUMN_COUNT = 6;
 const PAGE_SIZE = 20;
+
+const STATUS_OPTIONS = [
+  { value: "", label: "All statuses" },
+  { value: "ACTIVE", label: "Active" },
+  { value: "RETIRED", label: "Retired" },
+];
 
 export function EquipmentListPage() {
   const toast = useToast();
@@ -62,6 +79,16 @@ export function EquipmentListPage() {
     });
   }
 
+  function clearFilters() {
+    setSearchInput("");
+    setSearchParams({});
+  }
+
+  function openCreate() {
+    setEditing(undefined);
+    setFormOpen(true);
+  }
+
   async function handleDelete(equipment: Equipment) {
     // Deleting equipment is irreversible and the API refuses it once cleaning
     // records exist, so confirm before even attempting it.
@@ -87,181 +114,155 @@ export function EquipmentListPage() {
         title="Equipment"
         description="Manufacturing equipment that requires cleaning between production runs. Select a machine to review or log its cleaning records."
         actions={
-          <Button
-            variant="primary"
-            onClick={() => {
-              setEditing(undefined);
-              setFormOpen(true);
-            }}
-          >
+          <Button variant="contained" onClick={openCreate}>
             Add equipment
           </Button>
         }
       />
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="relative min-w-56 flex-1 max-w-xs">
-          <label htmlFor="equipment-search" className="sr-only">
-            Search equipment by name or code
-          </label>
-          <input
-            id="equipment-search"
-            type="search"
-            value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
-            placeholder="Search name or code…"
-            className="h-9 w-full rounded-[--radius-control] border border-strong bg-surface pr-2.5 pl-8 text-sm text-ink placeholder:text-ink-faint hover:border-ink-faint"
-          />
-          <svg
-            viewBox="0 0 16 16"
-            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ink-faint"
-            fill="none"
-            aria-hidden="true"
-          >
-            <circle cx="7" cy="7" r="4.5" stroke="currentColor" strokeWidth="1.5" />
-            <path
-              d="m10.5 10.5 3 3"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-            />
-          </svg>
-        </div>
+        <TextField
+          type="search"
+          size="small"
+          value={searchInput}
+          onChange={(event) => setSearchInput(event.target.value)}
+          placeholder="Search name or code…"
+          className="w-70"
+          slotProps={{
+            htmlInput: { "aria-label": "Search equipment by name or code" },
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon fontSize="small" sx={{ color: "text.disabled" }} />
+                </InputAdornment>
+              ),
+            },
+          }}
+        />
 
         <FilterSelect
-          aria-label="Filter by status"
+          label="Filter by status"
           value={status}
-          onChange={(event) => updateParam("status", event.target.value)}
-        >
-          <option value="">All statuses</option>
-          <option value="ACTIVE">Active</option>
-          <option value="RETIRED">Retired</option>
-        </FilterSelect>
+          onChange={(value) => updateParam("status", value)}
+          options={STATUS_OPTIONS}
+        />
 
         {isFiltered && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setSearchInput("");
-              setSearchParams({});
-            }}
-          >
+          <Button size="small" onClick={clearFilters}>
             Clear filters
           </Button>
         )}
       </div>
 
-      <TableWrap>
-        <Table caption="Equipment">
-          <THead>
-            <TH>Equipment</TH>
-            <TH>Code</TH>
-            <TH>Status</TH>
-            <TH className="text-right">Cleaning records</TH>
-            <TH>Updated</TH>
-            <TH className="text-right">Actions</TH>
-          </THead>
+      <Paper variant="outlined" sx={{ overflow: "hidden" }}>
+        {/* The table scrolls horizontally on narrow viewports rather than
+            reflowing — a dense operational table is more useful scrolled than
+            stacked into unreadable fragments. */}
+        <TableContainer>
+          <Table sx={{ minWidth: 720 }} aria-label="Equipment">
+            <TableHead>
+              <TableRow>
+                <TableCell>Equipment</TableCell>
+                <TableCell>Code</TableCell>
+                <TableCell>Status</TableCell>
+                <TableCell align="right">Cleaning records</TableCell>
+                <TableCell>Updated</TableCell>
+                <TableCell align="right">Actions</TableCell>
+              </TableRow>
+            </TableHead>
 
-          <TBody>
-            {query.isPending && <SkeletonRows columns={COLUMN_COUNT} />}
+            <TableBody>
+              {query.isPending && <SkeletonRows columns={COLUMN_COUNT} />}
 
-            {query.isError && (
-              <TDFull colSpan={COLUMN_COUNT}>
-                <ErrorState
-                  title="Unable to load equipment"
-                  description="The equipment list could not be loaded. Check that the API is running and try again."
-                  onRetry={() => void query.refetch()}
-                />
-              </TDFull>
-            )}
+              {query.isError && (
+                <TableStateRow colSpan={COLUMN_COUNT}>
+                  <ErrorState
+                    title="Unable to load equipment"
+                    description="The equipment list could not be loaded. Check that the API is running and try again."
+                    onRetry={() => void query.refetch()}
+                  />
+                </TableStateRow>
+              )}
 
-            {query.isSuccess && rows.length === 0 && (
-              <TDFull colSpan={COLUMN_COUNT}>
-                <EmptyState
-                  title={isFiltered ? "No equipment matches these filters" : "No equipment yet"}
-                  description={
-                    isFiltered
-                      ? "Try a different search term or clear the status filter."
-                      : "Add the first piece of equipment to start logging cleaning records."
-                  }
-                  action={
-                    isFiltered ? (
+              {query.isSuccess && rows.length === 0 && (
+                <TableStateRow colSpan={COLUMN_COUNT}>
+                  <EmptyState
+                    title={isFiltered ? "No equipment matches these filters" : "No equipment yet"}
+                    description={
+                      isFiltered
+                        ? "Try a different search term or clear the status filter."
+                        : "Add the first piece of equipment to start logging cleaning records."
+                    }
+                    action={
+                      isFiltered ? (
+                        <Button size="small" variant="outlined" onClick={clearFilters}>
+                          Clear filters
+                        </Button>
+                      ) : (
+                        <Button size="small" variant="contained" onClick={openCreate}>
+                          Add equipment
+                        </Button>
+                      )
+                    }
+                  />
+                </TableStateRow>
+              )}
+
+              {rows.map((equipment) => (
+                <TableRow key={equipment.id} hover>
+                  <TableCell>
+                    <Link
+                      component={RouterLink}
+                      to={`/equipment/${equipment.id}`}
+                      sx={{
+                        fontWeight: 500,
+                        color: "text.primary",
+                        "&:hover": { color: "primary.main" },
+                      }}
+                    >
+                      {equipment.name}
+                    </Link>
+                  </TableCell>
+                  <TableCell className="font-mono text-ink-muted">{equipment.code}</TableCell>
+                  <TableCell>
+                    <StatusChip status={equipment.status} />
+                  </TableCell>
+                  <TableCell align="right" className="text-ink-muted">
+                    {equipment.cleaningRecordCount ?? 0}
+                  </TableCell>
+                  <TableCell className="text-ink-muted">
+                    <Tooltip title={new Date(equipment.updatedAt).toString()}>
+                      <span>{formatRelative(equipment.updatedAt)}</span>
+                    </Tooltip>
+                  </TableCell>
+                  <TableCell align="right">
+                    <div className="flex justify-end gap-1">
                       <Button
-                        size="sm"
+                        size="small"
                         onClick={() => {
-                          setSearchInput("");
-                          setSearchParams({});
-                        }}
-                      >
-                        Clear filters
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={() => {
-                          setEditing(undefined);
+                          setEditing(equipment);
                           setFormOpen(true);
                         }}
+                        aria-label={`Edit ${equipment.name}`}
                       >
-                        Add equipment
+                        Edit
                       </Button>
-                    )
-                  }
-                />
-              </TDFull>
-            )}
-
-            {rows.map((equipment) => (
-              <TR key={equipment.id}>
-                <TD>
-                  <Link
-                    to={`/equipment/${equipment.id}`}
-                    className="font-medium text-ink hover:text-primary hover:underline"
-                  >
-                    {equipment.name}
-                  </Link>
-                </TD>
-                <TD className="font-mono text-[13px] text-ink-muted">{equipment.code}</TD>
-                <TD>
-                  <StatusBadge status={equipment.status} />
-                </TD>
-                <TD className="text-right tabular-nums text-ink-muted">
-                  {equipment.cleaningRecordCount ?? 0}
-                </TD>
-                <TD className="text-ink-muted" title={new Date(equipment.updatedAt).toString()}>
-                  {formatRelative(equipment.updatedAt)}
-                </TD>
-                <TD>
-                  <div className="flex items-center justify-end gap-1">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        setEditing(equipment);
-                        setFormOpen(true);
-                      }}
-                      aria-label={`Edit ${equipment.name}`}
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => void handleDelete(equipment)}
-                      disabled={deleteMutation.isPending}
-                      aria-label={`Delete ${equipment.name}`}
-                      className="hover:text-danger"
-                    >
-                      Delete
-                    </Button>
-                  </div>
-                </TD>
-              </TR>
-            ))}
-          </TBody>
-        </Table>
+                      <Button
+                        size="small"
+                        color="error"
+                        onClick={() => void handleDelete(equipment)}
+                        disabled={deleteMutation.isPending}
+                        aria-label={`Delete ${equipment.name}`}
+                      >
+                        Delete
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
 
         {query.data && (
           <Pagination
@@ -270,7 +271,7 @@ export function EquipmentListPage() {
             label="equipment"
           />
         )}
-      </TableWrap>
+      </Paper>
 
       <EquipmentFormModal open={formOpen} onClose={() => setFormOpen(false)} equipment={editing} />
     </>

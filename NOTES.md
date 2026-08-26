@@ -140,11 +140,28 @@ The Zod schemas in `apps/web` mirror those in `apps/api`. That is deliberate dup
 
 I considered extracting them to a shared package. At two forms it would be more build machinery than it saves, and the integration tests are what actually keep the two ends honest.
 
-### Why no component library
+### Why Material UI, with Tailwind alongside it
 
-The UI needs about eight primitives. The only one with non-trivial behaviour is the dialog, and what a dialog actually owes you — Escape to close, focus moved in and restored on close, focus trapped, background locked, correct ARIA roles — is roughly sixty lines in `Overlay.tsx`. Adding Radix or MUI for that would mean a dependency tree larger than the application, and the brief explicitly asks not to introduce unnecessary libraries.
+MUI supplies the components — table, dialog, drawer, form controls, chips, skeletons, snackbar — and Tailwind supplies utility classes for one-off layout. Both are in the stack rather than one replacing the other, which needs justifying because two styling systems in one small app is exactly the kind of thing worth questioning.
 
-Tailwind is the one styling dependency, with the palette defined as CSS variables in `index.css` so the design tokens are readable in one place.
+The clearest win is the dialog. What a dialog actually owes you — Escape to close, focus moved in on open and restored on close, focus trapped while open, the background inert, correct ARIA roles — was previously about sixty hand-written lines that had to be right. MUI's `Dialog` and `Drawer` bring that, tested, and `TextField` similarly owns the label/`aria-describedby`/`aria-invalid` wiring that otherwise has to be assembled per field and remembered on every screen.
+
+**Three things had to be settled to make them coexist:**
+
+1. **One reset, not two.** `index.css` imports Tailwind's `theme.css` and `utilities.css` but _not_ its preflight, because MUI's `<CssBaseline />` is already applying a reset. Two resets fight — Tailwind's would strip the heading sizes and list styles MUI's typography depends on — and which won would come down to stylesheet order.
+2. **`StyledEngineProvider injectFirst`**, so MUI's emotion styles land ahead of the stylesheet and a Tailwind utility wins rather than losing an ordering tie.
+3. **One palette, two expressions.** The colours live in `src/theme/index.ts` and are mirrored as Tailwind tokens in `index.css`, so `text-ink-muted` and `color: "text.secondary"` resolve to the same value. The theme file is the source of truth; the duplication is the price of the second system.
+
+**MUI's defaults are built for consumer apps**, so most of `theme/index.ts` is spent pulling them back: 14px base instead of 16, ~36px controls instead of 48, flat surfaces with hairline borders instead of stacked elevation, no ripples, no uppercase buttons. Adopting a component library is not the same as adopting its look.
+
+**Two deliberate departures from MUI:**
+
+- **`TablePagination` is not used.** It is built around a rows-per-page selector and an offset the component owns, whereas here the page lives in the URL and the server decides the limit. Driving it would mean translating back and forth for no gain, so `Pagination` stays hand-written.
+- **Selects render natively** (`slotProps={{ select: { native: true } }}`). React Hook Form's `register` works by attaching a ref to a real form control; MUI's default Select is a button plus a portalled listbox, so it needs a `Controller` wrapper to participate at all. A native control also gets the platform picker on a tablet, which is the likelier device on a plant floor. The cost is the styled menu, which buys nothing for lists of two or three options.
+
+**`@mui/x-data-grid` is not used either.** Its value is client-side sorting, filtering and virtualisation; ours are all server-side with the state in the URL. It would be a large dependency to fight rather than use.
+
+**The cost is size.** The bundle went from 402 kB to 1,034 kB raw (123 kB → 305 kB gzipped). Manual chunking splits MUI and React into separate vendor chunks so an application deploy does not invalidate them in the browser cache, but that reduces re-download, not first load. For an internal tool on a plant network that is an acceptable trade; for a public site it would need weighing properly.
 
 ---
 

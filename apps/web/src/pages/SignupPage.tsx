@@ -1,11 +1,14 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link as RouterLink, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import Alert from "@mui/material/Alert";
+import Button from "@mui/material/Button";
+import Link from "@mui/material/Link";
+import Stack from "@mui/material/Stack";
 import { AuthLayout } from "@/layouts/AuthLayout";
-import { Button } from "@/components/ui/Button";
-import { Field, Select, TextInput } from "@/components/ui/Field";
+import { SelectInput, TextInput } from "@/components/ui/FormField";
 import { useAuth } from "@/hooks/useAuth";
 import { ApiError } from "@/services/apiClient";
 
@@ -24,6 +27,12 @@ const schema = z.object({
 });
 
 type FormValues = z.infer<typeof schema>;
+
+const ROLE_OPTIONS = [
+  { value: "OPERATOR", label: "Cleaning Operator" },
+  { value: "QA", label: "QA Verifier" },
+  { value: "SUPERVISOR", label: "Production Supervisor" },
+];
 
 export function SignupPage() {
   const navigate = useNavigate();
@@ -74,80 +83,61 @@ export function SignupPage() {
       footer={
         <>
           Already have an account?{" "}
-          <Link to="/login" className="font-medium text-primary hover:underline">
+          <Link component={RouterLink} to="/login" sx={{ fontWeight: 500 }}>
             Sign in
           </Link>
         </>
       }
     >
-      <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
+      <Stack component="form" spacing={2.5} onSubmit={onSubmit} noValidate>
         {formError && (
-          <p
-            role="alert"
-            className="rounded-[--radius-control] border border-danger-border bg-danger-soft px-3 py-2 text-[13px] text-danger"
-          >
+          <Alert severity="error" variant="outlined">
             {formError}
-          </p>
+          </Alert>
         )}
 
-        <Field label="Full name" required error={errors.name?.message}>
-          {(ids) => (
-            <TextInput
-              ids={ids}
-              autoComplete="name"
-              placeholder="Priya Nair"
-              autoFocus
-              {...register("name")}
-            />
-          )}
-        </Field>
+        <TextInput
+          label="Full name"
+          required
+          autoComplete="name"
+          placeholder="Priya Nair"
+          autoFocus
+          error={errors.name?.message}
+          {...register("name")}
+        />
 
-        <Field label="Email" required error={errors.email?.message}>
-          {(ids) => (
-            <TextInput
-              ids={ids}
-              type="email"
-              autoComplete="email"
-              placeholder="you@cleantrack.test"
-              {...register("email")}
-            />
-          )}
-        </Field>
+        <TextInput
+          label="Email"
+          required
+          type="email"
+          autoComplete="email"
+          placeholder="you@cleantrack.test"
+          error={errors.email?.message}
+          {...register("email")}
+        />
 
-        <Field
+        <TextInput
           label="Password"
           required
+          type="password"
+          autoComplete="new-password"
           hint="At least 12 characters. Length matters more than symbols."
           error={errors.password?.message}
-        >
-          {(ids) => (
-            <TextInput
-              ids={ids}
-              type="password"
-              autoComplete="new-password"
-              {...register("password")}
-            />
-          )}
-        </Field>
+          {...register("password")}
+        />
 
-        <Field
+        <SelectInput
           label="Role"
+          options={ROLE_OPTIONS}
           hint="Shown alongside your name. It does not restrict access yet."
           error={errors.role?.message}
-        >
-          {(ids) => (
-            <Select ids={ids} {...register("role")}>
-              <option value="OPERATOR">Cleaning Operator</option>
-              <option value="QA">QA Verifier</option>
-              <option value="SUPERVISOR">Production Supervisor</option>
-            </Select>
-          )}
-        </Field>
+          {...register("role")}
+        />
 
-        <Button type="submit" variant="primary" loading={isSubmitting} className="mt-1 w-full">
+        <Button type="submit" variant="contained" loading={isSubmitting} fullWidth>
           Create account
         </Button>
-      </form>
+      </Stack>
     </AuthLayout>
   );
 }

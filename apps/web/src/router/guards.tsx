@@ -1,4 +1,6 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
+import Box from "@mui/material/Box";
+import CircularProgress from "@mui/material/CircularProgress";
 import { useAuth } from "@/hooks/useAuth";
 
 /**
@@ -12,13 +14,13 @@ import { useAuth } from "@/hooks/useAuth";
 /** Shown while the initial "am I signed in?" check is in flight. */
 function SessionCheck() {
   return (
-    <div className="flex min-h-screen items-center justify-center" aria-busy="true">
-      <span className="sr-only">Checking your session…</span>
-      <span
-        className="size-5 animate-spin rounded-full border-2 border-subtle border-t-primary"
-        aria-hidden="true"
-      />
-    </div>
+    <Box
+      sx={{ minHeight: "100vh", display: "grid", placeItems: "center" }}
+      aria-busy="true"
+      aria-live="polite"
+    >
+      <CircularProgress size={22} aria-label="Checking your session" />
+    </Box>
   );
 }
 

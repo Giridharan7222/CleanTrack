@@ -1,14 +1,25 @@
 import { useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { Breadcrumbs, PageHeader } from "@/components/PageHeader";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Paper from "@mui/material/Paper";
+import Skeleton from "@mui/material/Skeleton";
+import Stack from "@mui/material/Stack";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableContainer from "@mui/material/TableContainer";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
+import Tooltip from "@mui/material/Tooltip";
+import Typography from "@mui/material/Typography";
+import { PageBreadcrumbs, PageHeader } from "@/components/PageHeader";
 import { Pagination } from "@/components/Pagination";
 import { CleaningRecordFormModal } from "@/components/CleaningRecordFormModal";
 import { AuditDrawer } from "@/components/AuditDrawer";
-import { Button } from "@/components/ui/Button";
-import { StatusBadge } from "@/components/ui/Badge";
-import { FilterSelect } from "@/components/ui/Field";
-import { EmptyState, ErrorState, SkeletonRows } from "@/components/ui/States";
-import { Table, TableWrap, TBody, TD, TDFull, TH, THead, TR } from "@/components/ui/Table";
+import { StatusChip } from "@/components/ui/StatusChip";
+import { FilterSelect } from "@/components/ui/FormField";
+import { EmptyState, ErrorState, SkeletonRows, TableStateRow } from "@/components/ui/States";
 import { useCleaningRecords } from "@/hooks/useCleaningRecords";
 import { useEquipment } from "@/hooks/useEquipment";
 import { formatDateTime, formatRelative } from "@/lib/format";
@@ -16,6 +27,12 @@ import type { CleaningRecord, CleaningStatus } from "@/types/api";
 
 const COLUMN_COUNT = 6;
 const PAGE_SIZE = 20;
+
+const STATUS_OPTIONS = [
+  { value: "", label: "All statuses" },
+  { value: "PENDING", label: "Pending" },
+  { value: "VERIFIED", label: "Verified" },
+];
 
 export function EquipmentDetailPage() {
   const { id = "" } = useParams<{ id: string }>();
@@ -57,156 +74,172 @@ export function EquipmentDetailPage() {
   if (equipmentQuery.isError) {
     return (
       <>
-        <Breadcrumbs items={[{ label: "Equipment", to: "/equipment" }, { label: "Not found" }]} />
-        <div className="rounded-lg border border-subtle bg-surface py-10">
+        <PageBreadcrumbs
+          items={[{ label: "Equipment", to: "/equipment" }, { label: "Not found" }]}
+        />
+        <Paper variant="outlined" sx={{ py: 5 }}>
           <ErrorState
             title="Unable to load this equipment"
             description="It may have been deleted, or the API is unreachable."
             onRetry={() => void equipmentQuery.refetch()}
           />
-        </div>
+        </Paper>
       </>
     );
   }
 
   return (
     <>
-      <Breadcrumbs
+      <PageBreadcrumbs
         items={[{ label: "Equipment", to: "/equipment" }, { label: equipment?.name ?? "Loading…" }]}
       />
 
       <PageHeader
         title={
           equipment?.name ?? (
-            <span className="inline-block h-6 w-52 animate-pulse rounded bg-surface-sunken align-middle" />
+            <Skeleton variant="text" width={220} sx={{ display: "inline-block" }} />
           )
         }
         meta={
           equipment && (
             <>
-              <span className="font-mono text-[13px] text-ink-muted">{equipment.code}</span>
-              <StatusBadge status={equipment.status} />
+              <Typography
+                variant="body2"
+                color="text.secondary"
+                sx={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}
+              >
+                {equipment.code}
+              </Typography>
+              <StatusChip status={equipment.status} />
             </>
           )
         }
         description="Cleaning records for this equipment. Select a record to view its full change history."
         actions={
-          <Button variant="primary" onClick={openCreate} disabled={!equipment}>
+          <Button variant="contained" onClick={openCreate} disabled={!equipment}>
             Add cleaning record
           </Button>
         }
       />
 
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 1.5 }}>
         <FilterSelect
-          aria-label="Filter records by status"
+          label="Filter records by status"
           value={status}
-          onChange={(event) => updateParam("status", event.target.value)}
-        >
-          <option value="">All statuses</option>
-          <option value="PENDING">Pending</option>
-          <option value="VERIFIED">Verified</option>
-        </FilterSelect>
-
+          onChange={(value) => updateParam("status", value)}
+          options={STATUS_OPTIONS}
+        />
         {status && (
-          <Button variant="ghost" size="sm" onClick={() => updateParam("status", "")}>
+          <Button size="small" onClick={() => updateParam("status", "")}>
             Clear filter
           </Button>
         )}
-      </div>
+      </Stack>
 
-      <TableWrap>
-        <Table caption="Cleaning records">
-          <THead>
-            <TH>Cleaned at</TH>
-            <TH>Cleaned by</TH>
-            <TH>Method</TH>
-            <TH>Status</TH>
-            <TH>Updated</TH>
-            <TH className="text-right">Actions</TH>
-          </THead>
+      <Paper variant="outlined" sx={{ overflow: "hidden" }}>
+        <TableContainer>
+          <Table sx={{ minWidth: 760 }} aria-label="Cleaning records">
+            <TableHead>
+              <TableRow>
+                <TableCell>Cleaned at</TableCell>
+                <TableCell>Cleaned by</TableCell>
+                <TableCell>Method</TableCell>
+                <TableCell>Status</TableCell>
+                <TableCell>Updated</TableCell>
+                <TableCell align="right">Actions</TableCell>
+              </TableRow>
+            </TableHead>
 
-          <TBody>
-            {recordsQuery.isPending && <SkeletonRows columns={COLUMN_COUNT} />}
+            <TableBody>
+              {recordsQuery.isPending && <SkeletonRows columns={COLUMN_COUNT} />}
 
-            {recordsQuery.isError && (
-              <TDFull colSpan={COLUMN_COUNT}>
-                <ErrorState
-                  title="Unable to load cleaning records"
-                  description="The cleaning log could not be loaded. Check that the API is running and try again."
-                  onRetry={() => void recordsQuery.refetch()}
-                />
-              </TDFull>
-            )}
+              {recordsQuery.isError && (
+                <TableStateRow colSpan={COLUMN_COUNT}>
+                  <ErrorState
+                    title="Unable to load cleaning records"
+                    description="The cleaning log could not be loaded. Check that the API is running and try again."
+                    onRetry={() => void recordsQuery.refetch()}
+                  />
+                </TableStateRow>
+              )}
 
-            {recordsQuery.isSuccess && rows.length === 0 && (
-              <TDFull colSpan={COLUMN_COUNT}>
-                <EmptyState
-                  title={status ? "No records match this filter" : "No cleaning records yet"}
-                  description={
-                    status
-                      ? "Try a different status, or clear the filter to see every record."
-                      : "Create the first cleaning record for this equipment."
-                  }
-                  action={
-                    status ? (
-                      <Button size="sm" onClick={() => updateParam("status", "")}>
-                        Clear filter
+              {recordsQuery.isSuccess && rows.length === 0 && (
+                <TableStateRow colSpan={COLUMN_COUNT}>
+                  <EmptyState
+                    title={status ? "No records match this filter" : "No cleaning records yet"}
+                    description={
+                      status
+                        ? "Try a different status, or clear the filter to see every record."
+                        : "Create the first cleaning record for this equipment."
+                    }
+                    action={
+                      status ? (
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          onClick={() => updateParam("status", "")}
+                        >
+                          Clear filter
+                        </Button>
+                      ) : (
+                        <Button size="small" variant="contained" onClick={openCreate}>
+                          Add cleaning record
+                        </Button>
+                      )
+                    }
+                  />
+                </TableStateRow>
+              )}
+
+              {rows.map((record) => (
+                <TableRow key={record.id} hover>
+                  <TableCell sx={{ whiteSpace: "nowrap" }}>
+                    {formatDateTime(record.cleanedAt)}
+                  </TableCell>
+                  <TableCell sx={{ color: "text.secondary" }}>{record.cleanedBy}</TableCell>
+                  <TableCell>{record.method}</TableCell>
+                  <TableCell>
+                    <StatusChip status={record.status} />
+                  </TableCell>
+                  <TableCell sx={{ color: "text.secondary" }}>
+                    <Tooltip title={new Date(record.updatedAt).toString()}>
+                      <span>{formatRelative(record.updatedAt)}</span>
+                    </Tooltip>
+                  </TableCell>
+                  <TableCell align="right">
+                    <Stack direction="row" spacing={0.5} sx={{ justifyContent: "flex-end" }}>
+                      <Button
+                        size="small"
+                        onClick={() => setViewing(record)}
+                        aria-label={`View audit trail for the record cleaned at ${formatDateTime(record.cleanedAt)}`}
+                      >
+                        Audit trail
                       </Button>
-                    ) : (
-                      <Button variant="primary" size="sm" onClick={openCreate}>
-                        Add cleaning record
+                      <Button
+                        size="small"
+                        onClick={() => openEdit(record)}
+                        aria-label={`Edit the record cleaned at ${formatDateTime(record.cleanedAt)}`}
+                      >
+                        Edit
                       </Button>
-                    )
-                  }
-                />
-              </TDFull>
-            )}
-
-            {rows.map((record) => (
-              <TR key={record.id}>
-                <TD className="whitespace-nowrap">{formatDateTime(record.cleanedAt)}</TD>
-                <TD className="text-ink-muted">{record.cleanedBy}</TD>
-                <TD>{record.method}</TD>
-                <TD>
-                  <StatusBadge status={record.status} />
-                </TD>
-                <TD className="text-ink-muted" title={new Date(record.updatedAt).toString()}>
-                  {formatRelative(record.updatedAt)}
-                </TD>
-                <TD>
-                  <div className="flex items-center justify-end gap-1">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => setViewing(record)}
-                      aria-label={`View audit trail for the record cleaned at ${formatDateTime(record.cleanedAt)}`}
-                    >
-                      Audit trail
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => openEdit(record)}
-                      aria-label={`Edit the record cleaned at ${formatDateTime(record.cleanedAt)}`}
-                    >
-                      Edit
-                    </Button>
-                  </div>
-                </TD>
-              </TR>
-            ))}
-          </TBody>
-        </Table>
+                    </Stack>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
 
         {recordsQuery.data && (
-          <Pagination
-            pagination={recordsQuery.data.pagination}
-            onPageChange={(next) => updateParam("page", String(next))}
-            label="records"
-          />
+          <Box>
+            <Pagination
+              pagination={recordsQuery.data.pagination}
+              onPageChange={(next) => updateParam("page", String(next))}
+              label="records"
+            />
+          </Box>
         )}
-      </TableWrap>
+      </Paper>
 
       <CleaningRecordFormModal
         open={formOpen}

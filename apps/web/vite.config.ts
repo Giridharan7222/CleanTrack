@@ -13,6 +13,27 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), tailwindcss()],
+    build: {
+      rollupOptions: {
+        output: {
+          // MUI and emotion are the bulk of the bundle and change only when the
+          // dependency is upgraded, so splitting them out means a deploy of
+          // application code does not invalidate them in the browser cache.
+          manualChunks: (id: string) => {
+            if (id.includes("node_modules/@mui/") || id.includes("node_modules/@emotion/")) {
+              return "vendor-mui";
+            }
+            if (
+              id.includes("node_modules/react-dom") ||
+              id.includes("node_modules/react-router") ||
+              id.includes("node_modules/react/")
+            ) {
+              return "vendor-react";
+            }
+          },
+        },
+      },
+    },
     resolve: {
       alias: { "@": path.resolve(rootDir, "./src") },
     },

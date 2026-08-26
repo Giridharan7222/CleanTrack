@@ -1,11 +1,14 @@
 import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link as RouterLink, useLocation, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import Alert from "@mui/material/Alert";
+import Button from "@mui/material/Button";
+import Link from "@mui/material/Link";
+import Stack from "@mui/material/Stack";
 import { AuthLayout } from "@/layouts/AuthLayout";
-import { Button } from "@/components/ui/Button";
-import { Field, TextInput } from "@/components/ui/Field";
+import { TextInput } from "@/components/ui/FormField";
 import { useAuth } from "@/hooks/useAuth";
 import { ApiError } from "@/services/apiClient";
 
@@ -59,50 +62,43 @@ export function LoginPage() {
       footer={
         <>
           Don&apos;t have an account?{" "}
-          <Link to="/signup" className="font-medium text-primary hover:underline">
+          <Link component={RouterLink} to="/signup" sx={{ fontWeight: 500 }}>
             Create one
           </Link>
         </>
       }
     >
-      <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
+      <Stack component="form" spacing={2.5} onSubmit={onSubmit} noValidate>
         {formError && (
-          <p
-            role="alert"
-            className="rounded-[--radius-control] border border-danger-border bg-danger-soft px-3 py-2 text-[13px] text-danger"
-          >
+          <Alert severity="error" variant="outlined">
             {formError}
-          </p>
+          </Alert>
         )}
 
-        <Field label="Email" required error={errors.email?.message}>
-          {(ids) => (
-            <TextInput
-              ids={ids}
-              type="email"
-              autoComplete="email"
-              placeholder="you@cleantrack.test"
-              autoFocus
-              {...register("email")}
-            />
-          )}
-        </Field>
+        <TextInput
+          label="Email"
+          required
+          type="email"
+          autoComplete="email"
+          placeholder="you@cleantrack.test"
+          autoFocus
+          error={errors.email?.message}
+          {...register("email")}
+        />
 
-        <Field label="Password" required error={errors.password?.message}>
-          {(ids) => (
-            <TextInput
-              ids={ids}
-              type="password"
-              autoComplete="current-password"
-              {...register("password")}
-            />
-          )}
-        </Field>
+        <TextInput
+          label="Password"
+          required
+          type="password"
+          autoComplete="current-password"
+          error={errors.password?.message}
+          {...register("password")}
+        />
 
-        <Button type="submit" variant="primary" loading={isSubmitting} className="mt-1 w-full">
+        <Button type="submit" variant="contained" loading={isSubmitting} fullWidth>
           Sign in
         </Button>
-      </form>
+      </Stack>
     </AuthLayout>
   );
 }

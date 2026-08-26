@@ -1,70 +1,54 @@
 import { NavLink, Outlet } from "react-router-dom";
+import AppBar from "@mui/material/AppBar";
+import Avatar from "@mui/material/Avatar";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Stack from "@mui/material/Stack";
+import Toolbar from "@mui/material/Toolbar";
+import Typography from "@mui/material/Typography";
+import CheckIcon from "@mui/icons-material/Check";
+import InventoryIcon from "@mui/icons-material/Inventory2Outlined";
 import { useAuth } from "@/hooks/useAuth";
-import { Button } from "@/components/ui/Button";
 import { USER_ROLE_LABELS } from "@/lib/labels";
-import { cn } from "@/lib/cn";
 
 /**
  * The application shell: a persistent sidebar and a header, with routed content
  * in between.
  *
  * Navigation lists only what exists. There is no Dashboard entry, because there
- * is no dashboard — an empty nav item that leads to a placeholder would be
- * exactly the kind of decorative surface this product does not need.
+ * is no dashboard — an empty nav item leading to a placeholder would be exactly
+ * the kind of decorative surface this product does not need.
  */
+
+const SIDEBAR_WIDTH = 208;
+
+const NAV_ITEMS = [
+  { to: "/equipment", label: "Equipment", icon: <InventoryIcon fontSize="small" /> },
+];
 
 function Logo() {
   return (
-    <div className="flex items-center gap-2.5">
-      <span
-        className="flex size-7 items-center justify-center rounded-md bg-primary text-white"
-        aria-hidden="true"
+    <Stack direction="row" spacing={1.25} sx={{ alignItems: "center" }}>
+      <Box
+        aria-hidden
+        sx={{
+          width: 28,
+          height: 28,
+          borderRadius: 1.5,
+          bgcolor: "primary.main",
+          color: "primary.contrastText",
+          display: "grid",
+          placeItems: "center",
+        }}
       >
-        <svg viewBox="0 0 20 20" className="size-4" fill="none">
-          <path
-            d="M4 10.5 8 14.5 16 6"
-            stroke="currentColor"
-            strokeWidth="2.25"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </span>
-      <span className="text-[15px] font-semibold tracking-tight text-ink">CleanTrack</span>
-    </div>
+        <CheckIcon sx={{ fontSize: 18 }} />
+      </Box>
+      <Typography variant="h2" component="span">
+        CleanTrack
+      </Typography>
+    </Stack>
   );
 }
-
-const NAV_ITEMS = [
-  {
-    to: "/equipment",
-    label: "Equipment",
-    icon: (
-      <svg viewBox="0 0 20 20" className="size-4" fill="none" aria-hidden="true">
-        <path
-          d="M3 6.5 10 3l7 3.5v7L10 17l-7-3.5v-7Z"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinejoin="round"
-        />
-        <path d="m3 6.5 7 3.5 7-3.5M10 10v7" stroke="currentColor" strokeWidth="1.5" />
-      </svg>
-    ),
-  },
-];
-
-/**
- * Shared between the sidebar and the small-screen bar. Only one of the two is
- * ever rendered (the other is `display: none`, so it is also absent from the
- * accessibility tree), which keeps the duplicate `aria-label="Main"` correct.
- */
-const navLinkClasses = ({ isActive }: { isActive: boolean }) =>
-  cn(
-    "flex items-center gap-2.5 rounded-[--radius-control] px-2.5 py-2 text-[13px] font-medium transition-colors",
-    isActive
-      ? "bg-primary-soft text-primary"
-      : "text-ink-muted hover:bg-surface-hover hover:text-ink",
-  );
 
 function SignedInUser() {
   const { user, logout } = useAuth();
@@ -78,69 +62,142 @@ function SignedInUser() {
     .join("");
 
   return (
-    <div className="flex items-center gap-3">
-      <div className="text-right max-sm:hidden">
-        <p className="text-[13px] leading-tight font-medium text-ink">{user.name}</p>
-        <p className="text-[11px] leading-tight text-ink-faint">{USER_ROLE_LABELS[user.role]}</p>
-      </div>
+    <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
+      <Box sx={{ textAlign: "right", display: { xs: "none", sm: "block" } }}>
+        <Typography variant="body2" sx={{ fontWeight: 500, lineHeight: 1.3 }}>
+          {user.name}
+        </Typography>
+        <Typography
+          variant="caption"
+          component="p"
+          sx={{ color: "text.disabled", lineHeight: 1.3 }}
+        >
+          {USER_ROLE_LABELS[user.role]}
+        </Typography>
+      </Box>
 
-      <span
-        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-[12px] font-semibold text-primary"
-        aria-hidden="true"
+      <Avatar
+        aria-hidden
+        sx={{
+          width: 32,
+          height: 32,
+          fontSize: "0.75rem",
+          fontWeight: 600,
+          bgcolor: "primary.light",
+          color: "primary.main",
+        }}
       >
         {initials}
-      </span>
+      </Avatar>
 
-      <Button size="sm" onClick={() => void logout()}>
+      <Button size="small" variant="outlined" onClick={() => void logout()}>
         Sign out
       </Button>
-    </div>
+    </Stack>
+  );
+}
+
+/** One nav list, rendered in the sidebar on desktop and as a bar below it otherwise. */
+function Nav({ orientation }: { orientation: "vertical" | "horizontal" }) {
+  return (
+    <Stack
+      component="ul"
+      direction={orientation === "vertical" ? "column" : "row"}
+      spacing={0.5}
+      sx={{ listStyle: "none", m: 0, p: 0 }}
+    >
+      {NAV_ITEMS.map((item) => (
+        <Box component="li" key={item.to}>
+          <NavLink to={item.to} style={{ textDecoration: "none" }}>
+            {({ isActive }) => (
+              <Stack
+                direction="row"
+                sx={{
+                  alignItems: "center",
+                  // `gap`, not Stack's `spacing`: spacing adds margins to
+                  // element children, and the label here is a bare text node,
+                  // which would leave the icon flush against it.
+                  gap: 1.25,
+                  px: 1.25,
+                  py: 1,
+                  borderRadius: 1.5,
+                  fontSize: "0.8125rem",
+                  fontWeight: 500,
+                  transition: "background-color 120ms, color 120ms",
+                  color: isActive ? "primary.main" : "text.secondary",
+                  bgcolor: isActive ? "primary.light" : "transparent",
+                  "&:hover": {
+                    bgcolor: isActive ? "primary.light" : "#f4f5f7",
+                    color: isActive ? "primary.main" : "text.primary",
+                  },
+                }}
+              >
+                {item.icon}
+                {item.label}
+              </Stack>
+            )}
+          </NavLink>
+        </Box>
+      ))}
+    </Stack>
   );
 }
 
 export function AppShell() {
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-4 border-b border-subtle bg-surface px-4 sm:px-5">
-        <Logo />
-        <SignedInUser />
-      </header>
+    <Box sx={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
+      <AppBar
+        position="sticky"
+        color="inherit"
+        sx={{ borderBottom: 1, borderColor: "divider", boxShadow: "none" }}
+      >
+        <Toolbar sx={{ minHeight: 56, justifyContent: "space-between", gap: 2 }}>
+          <Logo />
+          <SignedInUser />
+        </Toolbar>
+      </AppBar>
 
-      {/* On tablet and below the sidebar becomes a horizontal bar above the
-          content rather than a drawer — one nav item does not justify a drawer. */}
-      <nav aria-label="Main" className="border-b border-subtle bg-surface px-3 py-2 md:hidden">
-        <ul className="flex list-none gap-1 p-0">
-          {NAV_ITEMS.map((item) => (
-            <li key={item.to}>
-              <NavLink to={item.to} className={navLinkClasses}>
-                {item.icon}
-                {item.label}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      {/* On tablet and below the sidebar becomes a bar above the content rather
+          than a drawer — one nav item does not justify a drawer. Only one of the
+          two is ever rendered, which keeps the duplicate aria-label correct. */}
+      <Box
+        component="nav"
+        aria-label="Main"
+        sx={{
+          display: { xs: "block", md: "none" },
+          borderBottom: 1,
+          borderColor: "divider",
+          bgcolor: "background.paper",
+          px: 1.5,
+          py: 1,
+        }}
+      >
+        <Nav orientation="horizontal" />
+      </Box>
 
-      <div className="flex flex-1">
-        <aside className="w-52 shrink-0 border-r border-subtle bg-surface px-3 py-4 max-md:hidden">
-          <nav aria-label="Main">
-            <ul className="flex list-none flex-col gap-0.5 p-0">
-              {NAV_ITEMS.map((item) => (
-                <li key={item.to}>
-                  <NavLink to={item.to} className={navLinkClasses}>
-                    {item.icon}
-                    {item.label}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        </aside>
+      <Box sx={{ display: "flex", flex: 1 }}>
+        <Box
+          component="aside"
+          sx={{
+            display: { xs: "none", md: "block" },
+            width: SIDEBAR_WIDTH,
+            flexShrink: 0,
+            borderRight: 1,
+            borderColor: "divider",
+            bgcolor: "background.paper",
+            px: 1.5,
+            py: 2,
+          }}
+        >
+          <Box component="nav" aria-label="Main">
+            <Nav orientation="vertical" />
+          </Box>
+        </Box>
 
-        <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <Box component="main" sx={{ flex: 1, minWidth: 0, px: { xs: 2, sm: 3, lg: 4 }, py: 3 }}>
           <Outlet />
-        </main>
-      </div>
-    </div>
+        </Box>
+      </Box>
+    </Box>
   );
 }

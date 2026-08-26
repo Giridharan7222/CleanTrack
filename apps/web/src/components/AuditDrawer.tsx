@@ -1,6 +1,11 @@
-import { Overlay } from "./ui/Overlay";
-import { Button } from "./ui/Button";
-import { StatusBadge } from "./ui/Badge";
+import type { ReactNode } from "react";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Skeleton from "@mui/material/Skeleton";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
+import { SidePanel } from "./ui/Panel";
+import { StatusChip } from "./ui/StatusChip";
 import { EmptyState, ErrorState } from "./ui/States";
 import { AuditTimeline } from "./AuditTimeline";
 import { useAuditHistory } from "@/hooks/useCleaningRecords";
@@ -15,12 +20,32 @@ import type { CleaningRecord } from "@/types/api";
  * of its own.
  */
 
-function SummaryRow({ label, children }: { label: string; children: React.ReactNode }) {
+const SECTION_HEADING = {
+  fontWeight: 600,
+  letterSpacing: "0.06em",
+  textTransform: "uppercase" as const,
+  color: "text.disabled",
+};
+
+function SummaryRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[7.5rem_1fr] items-baseline gap-3 py-1.5 max-sm:grid-cols-1 max-sm:gap-0.5">
-      <dt className="text-[11px] font-semibold tracking-wider text-ink-faint uppercase">{label}</dt>
-      <dd className="text-[13px] text-ink">{children}</dd>
-    </div>
+    <Box
+      sx={{
+        display: "grid",
+        gridTemplateColumns: { xs: "1fr", sm: "7.5rem 1fr" },
+        columnGap: 1.5,
+        rowGap: 0.25,
+        py: 0.75,
+        alignItems: "baseline",
+      }}
+    >
+      <Typography component="dt" variant="caption" sx={SECTION_HEADING}>
+        {label}
+      </Typography>
+      <Box component="dd" sx={{ m: 0, fontSize: "0.8125rem" }}>
+        {children}
+      </Box>
+    </Box>
   );
 }
 
@@ -35,78 +60,115 @@ export function AuditDrawer({
   onEdit: (record: CleaningRecord) => void;
 }) {
   const query = useAuditHistory(record?.id ?? null);
-
   const entries = query.data?.data ?? [];
 
   return (
-    <Overlay
+    <SidePanel
       open={Boolean(record)}
       onClose={onClose}
-      variant="drawer"
       title="Cleaning record"
       description="Full change history for this record."
       footer={
-        record && (
+        record ? (
           <>
-            <Button onClick={onClose}>Close</Button>
-            <Button variant="primary" onClick={() => onEdit(record)}>
+            <Button variant="outlined" onClick={onClose}>
+              Close
+            </Button>
+            <Button variant="contained" onClick={() => onEdit(record)}>
               Edit record
             </Button>
           </>
-        )
+        ) : undefined
       }
     >
       {record && (
         <>
-          <section aria-labelledby="record-summary-heading">
-            <h3
+          <Box component="section" aria-labelledby="record-summary-heading">
+            <Typography
               id="record-summary-heading"
-              className="mb-1 text-[11px] font-semibold tracking-wider text-ink-faint uppercase"
+              variant="caption"
+              component="h3"
+              sx={{ ...SECTION_HEADING, display: "block", mb: 0.75 }}
             >
               Current values
-            </h3>
-            <dl className="divide-y divide-subtle rounded-md border border-subtle bg-surface-sunken/50 px-3 py-1">
+            </Typography>
+            <Box
+              component="dl"
+              sx={{
+                m: 0,
+                px: 1.5,
+                py: 0.5,
+                border: 1,
+                borderColor: "divider",
+                borderRadius: 1,
+                bgcolor: "#fafbfc",
+                "& > *:not(:last-child)": { borderBottom: 1, borderColor: "divider" },
+              }}
+            >
               <SummaryRow label="Cleaned by">{record.cleanedBy}</SummaryRow>
               <SummaryRow label="Cleaned at">{formatDateTime(record.cleanedAt)}</SummaryRow>
               <SummaryRow label="Method">{record.method}</SummaryRow>
               <SummaryRow label="Status">
-                <StatusBadge status={record.status} />
+                <StatusChip status={record.status} />
               </SummaryRow>
               <SummaryRow label="Notes">
-                {record.notes ?? <span className="text-ink-faint italic">Empty</span>}
+                {record.notes ?? (
+                  <Typography
+                    variant="body2"
+                    component="span"
+                    sx={{ color: "text.disabled", fontStyle: "italic" }}
+                  >
+                    Empty
+                  </Typography>
+                )}
               </SummaryRow>
-            </dl>
-          </section>
+            </Box>
+          </Box>
 
-          <section aria-labelledby="audit-heading" className="mt-6">
-            <div className="mb-3 flex items-baseline justify-between gap-2">
-              <h3
-                id="audit-heading"
-                className="text-[11px] font-semibold tracking-wider text-ink-faint uppercase"
-              >
+          <Box component="section" aria-labelledby="audit-heading" sx={{ mt: 3 }}>
+            <Stack
+              direction="row"
+              sx={{ justifyContent: "space-between", alignItems: "baseline", mb: 1.5 }}
+            >
+              <Typography id="audit-heading" variant="caption" component="h3" sx={SECTION_HEADING}>
                 Audit trail
-              </h3>
+              </Typography>
               {query.data && (
-                <span className="text-xs text-ink-faint">
+                <Typography variant="caption" color="text.disabled">
                   {query.data.pagination.total} entr
                   {query.data.pagination.total === 1 ? "y" : "ies"}
-                </span>
+                </Typography>
               )}
-            </div>
+            </Stack>
 
             {query.isPending && (
-              <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
-                <span className="sr-only">Loading audit trail…</span>
+              <Stack spacing={2} aria-live="polite" aria-busy="true">
+                <Box
+                  sx={{
+                    position: "absolute",
+                    width: 1,
+                    height: 1,
+                    overflow: "hidden",
+                    clip: "rect(0 0 0 0)",
+                  }}
+                >
+                  Loading audit trail…
+                </Box>
                 {[0, 1, 2].map((index) => (
-                  <div key={index} className="flex gap-3.5">
-                    <span className="mt-1 size-3.5 shrink-0 animate-pulse rounded-full bg-surface-sunken" />
-                    <div className="flex-1">
-                      <div className="h-3.5 w-40 animate-pulse rounded bg-surface-sunken" />
-                      <div className="mt-2 h-14 animate-pulse rounded-md bg-surface-sunken" />
-                    </div>
-                  </div>
+                  <Stack key={index} direction="row" spacing={1.75}>
+                    <Skeleton
+                      variant="circular"
+                      width={14}
+                      height={14}
+                      sx={{ mt: 0.75, flexShrink: 0 }}
+                    />
+                    <Box sx={{ flex: 1 }}>
+                      <Skeleton variant="text" width={180} />
+                      <Skeleton variant="rounded" height={56} sx={{ mt: 1 }} />
+                    </Box>
+                  </Stack>
                 ))}
-              </div>
+              </Stack>
             )}
 
             {query.isError && (
@@ -126,13 +188,13 @@ export function AuditDrawer({
             {entries.length > 0 && <AuditTimeline entries={entries} />}
 
             {query.data && query.data.pagination.totalPages > 1 && (
-              <p className="mt-4 text-xs text-ink-faint">
+              <Typography variant="caption" color="text.disabled" sx={{ mt: 2, display: "block" }}>
                 Showing the {entries.length} most recent entries of {query.data.pagination.total}.
-              </p>
+              </Typography>
             )}
-          </section>
+          </Box>
         </>
       )}
-    </Overlay>
+    </SidePanel>
   );
 }

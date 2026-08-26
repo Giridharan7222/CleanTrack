@@ -1,12 +1,20 @@
-import { Button } from "./ui/Button";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
 import type { PaginationMeta } from "@/types/api";
 
 /**
  * Pagination controls.
  *
  * Shows the row range rather than only page numbers ("21–40 of 47"), because in
- * an operational log the useful question is usually "how far through am I",
- * not "which page index is this".
+ * an operational log the useful question is usually "how far through am I", not
+ * "which page index is this".
+ *
+ * Not MUI's TablePagination: that control is built around a rows-per-page
+ * selector and an offset the component owns, whereas here the page lives in the
+ * URL and the server decides the limit. Driving it would mean translating back
+ * and forth for no gain.
  */
 export function Pagination({
   pagination,
@@ -20,49 +28,64 @@ export function Pagination({
 }) {
   const { page, limit, total, totalPages } = pagination;
 
-  // Nothing to page through — rendering a disabled control here would be noise.
+  // Nothing to page through — a disabled control here would be noise.
   if (total === 0) return null;
 
   const firstRow = (page - 1) * limit + 1;
   const lastRow = Math.min(page * limit, total);
 
   return (
-    <nav
-      className="flex flex-wrap items-center justify-between gap-3 border-t border-subtle px-4 py-2.5"
+    <Box
+      component="nav"
       aria-label={`${label} pagination`}
+      sx={{
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 1.5,
+        borderTop: 1,
+        borderColor: "divider",
+        px: 2,
+        py: 1.25,
+      }}
     >
-      <p className="text-[13px] text-ink-muted">
-        <span className="font-medium text-ink">
+      <Typography variant="body2" color="text.secondary">
+        <Box component="span" sx={{ fontWeight: 500, color: "text.primary" }}>
           {firstRow}–{lastRow}
-        </span>{" "}
-        of <span className="font-medium text-ink">{total}</span> {label}
-      </p>
+        </Box>{" "}
+        of{" "}
+        <Box component="span" sx={{ fontWeight: 500, color: "text.primary" }}>
+          {total}
+        </Box>{" "}
+        {label}
+      </Typography>
 
       {totalPages > 1 && (
-        <div className="flex items-center gap-2">
-          <span className="text-[13px] text-ink-muted" aria-live="polite">
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+          <Typography variant="body2" color="text.secondary" aria-live="polite">
             Page {page} of {totalPages}
-          </span>
-          <div className="flex items-center gap-1">
-            <Button
-              size="sm"
-              onClick={() => onPageChange(page - 1)}
-              disabled={page <= 1}
-              aria-label="Previous page"
-            >
-              Previous
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => onPageChange(page + 1)}
-              disabled={page >= totalPages}
-              aria-label="Next page"
-            >
-              Next
-            </Button>
-          </div>
-        </div>
+          </Typography>
+          <Button
+            size="small"
+            variant="outlined"
+            onClick={() => onPageChange(page - 1)}
+            disabled={page <= 1}
+            aria-label="Previous page"
+          >
+            Previous
+          </Button>
+          <Button
+            size="small"
+            variant="outlined"
+            onClick={() => onPageChange(page + 1)}
+            disabled={page >= totalPages}
+            aria-label="Next page"
+          >
+            Next
+          </Button>
+        </Stack>
       )}
-    </nav>
+    </Box>
   );
 }
