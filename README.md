@@ -6,8 +6,46 @@ Pharmaceutical manufacturing equipment must be cleaned between production runs, 
 
 ---
 
+## Run it
+
+**One command, nothing to install but Docker:**
+
+```bash
+cp .env.example .env && docker compose up --build
+```
+
+Then open **http://localhost:8080** and sign in:
+
+```
+Email:    david.chen@cleantrack.test
+Password: CleanTrack2026!
+```
+
+That builds and starts Postgres, applies the migrations, loads the demo data, and serves the API and the front-end behind nginx — in dependency order, so the app can never come up against an unmigrated database. First run takes a few minutes to build the images; afterwards it is seconds.
+
+**Or run it locally with hot reload** (needs Node ≥ 20.19 as well):
+
+```bash
+cp .env.example .env
+npm install
+npm run db:up && npm run db:migrate    # Postgres in Docker, migrations + demo data
+npm run dev                            # web on :5173, API on :4000
+```
+
+|                             | URL                       | Serves                             |
+| --------------------------- | ------------------------- | ---------------------------------- |
+| `docker compose up --build` | **http://localhost:8080** | The production build, behind nginx |
+| `npm run dev`               | **http://localhost:5173** | Vite, with hot reload              |
+
+Either way the API is on **:4000**, though you rarely call it directly — both front-ends proxy `/api` on their own origin, which is what keeps the session cookie same-site.
+
+More detail in [Quick start](#quick-start), the other five accounts in [Demo accounts](#demo-accounts).
+
+---
+
 ## Contents
 
+- [Run it](#run-it)
 - [Overview](#overview)
 - [Features](#features)
 - [Tech stack](#tech-stack)
@@ -111,10 +149,12 @@ apps/web/
 
 ## Prerequisites
 
-- **Node.js ≥ 20.19** (`node -v`)
-- **Docker Desktop**, running — Postgres and the Flyway migrator are both containers.
+| To do this                      | You need                                       |
+| ------------------------------- | ---------------------------------------------- |
+| `docker compose up --build`     | **Docker Desktop**, running. Nothing else.     |
+| `npm run dev`, or run the tests | Docker **and** **Node.js ≥ 20.19** (`node -v`) |
 
-Nothing else. You do not need Postgres, Flyway or a JVM installed locally.
+Postgres and the Flyway migrator are containers in both cases, so you never install Postgres, Flyway or a JVM yourself.
 
 ## Quick start
 
