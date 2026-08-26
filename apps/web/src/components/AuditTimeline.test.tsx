@@ -14,6 +14,7 @@ function entry(overrides: Partial<AuditEntry> = {}): AuditEntry {
     id: "audit-1",
     cleaningRecordId: "record-1",
     changedBy: "David Chen",
+    changedById: "c0000000-0000-4000-8000-000000000002",
     changedAt: "2026-08-26T11:30:00.000Z",
     action: "UPDATED",
     changes: { method: { old: "CIP", new: "Manual Scrub" } },

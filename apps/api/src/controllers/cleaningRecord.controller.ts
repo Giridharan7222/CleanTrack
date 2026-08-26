@@ -20,13 +20,14 @@ export async function getById(req: Request, res: Response): Promise<void> {
 }
 
 export async function create(req: Request, res: Response): Promise<void> {
-  // `req.currentUser` is the audit "who" — set by middleware/currentUser.ts,
-  // never taken from the request body, so a client cannot attribute a change to
-  // someone else.
+  // The audit "who" comes from the verified session, never from the request
+  // body, so a client cannot attribute a change to someone else. The non-null
+  // assertion is safe because this router sits behind `authenticate`, which
+  // rejects the request when there is no session.
   const record = await cleaningRecordService.create(
     req.params.equipmentId as string,
     req.body,
-    req.currentUser,
+    req.currentUser!,
   );
 
   sendCreated(res, record);
@@ -36,7 +37,7 @@ export async function update(req: Request, res: Response): Promise<void> {
   const record = await cleaningRecordService.update(
     req.params.id as string,
     req.body,
-    req.currentUser,
+    req.currentUser!,
   );
 
   sendOk(res, record);

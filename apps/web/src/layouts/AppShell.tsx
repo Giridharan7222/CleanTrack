@@ -1,5 +1,7 @@
 import { NavLink, Outlet } from "react-router-dom";
-import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { useAuth } from "@/hooks/useAuth";
+import { Button } from "@/components/ui/Button";
+import { USER_ROLE_LABELS } from "@/lib/labels";
 import { cn } from "@/lib/cn";
 
 /**
@@ -64,47 +66,34 @@ const navLinkClasses = ({ isActive }: { isActive: boolean }) =>
       : "text-ink-muted hover:bg-surface-hover hover:text-ink",
   );
 
-function UserSwitcher() {
-  const { users, currentUser, setUser } = useCurrentUser();
+function SignedInUser() {
+  const { user, logout } = useAuth();
 
-  if (!currentUser) return null;
+  if (!user) return null;
+
+  const initials = user.name
+    .split(" ")
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join("");
 
   return (
-    <div className="flex items-center gap-2.5">
+    <div className="flex items-center gap-3">
       <div className="text-right max-sm:hidden">
-        <p className="text-[13px] leading-tight font-medium text-ink">{currentUser.name}</p>
-        <p className="text-[11px] leading-tight text-ink-faint">{currentUser.role}</p>
+        <p className="text-[13px] leading-tight font-medium text-ink">{user.name}</p>
+        <p className="text-[11px] leading-tight text-ink-faint">{USER_ROLE_LABELS[user.role]}</p>
       </div>
 
       <span
         className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-[12px] font-semibold text-primary"
         aria-hidden="true"
       >
-        {currentUser.name
-          .split(" ")
-          .map((part) => part[0])
-          .slice(0, 2)
-          .join("")}
+        {initials}
       </span>
 
-      {/* A real control, not an avatar menu that does nothing: changing it
-          changes who the API records as making the next edit. */}
-      <label className="sr-only" htmlFor="user-switcher">
-        Acting as
-      </label>
-      <select
-        id="user-switcher"
-        value={currentUser.id}
-        onChange={(event) => setUser(event.target.value)}
-        className="h-8 cursor-pointer rounded-[--radius-control] border border-strong bg-surface px-2 text-[13px] text-ink hover:border-ink-faint"
-        title="Switch the acting user — audit entries are attributed to this person"
-      >
-        {users.map((user) => (
-          <option key={user.id} value={user.id}>
-            {user.name}
-          </option>
-        ))}
-      </select>
+      <Button size="sm" onClick={() => void logout()}>
+        Sign out
+      </Button>
     </div>
   );
 }
@@ -114,7 +103,7 @@ export function AppShell() {
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-4 border-b border-subtle bg-surface px-4 sm:px-5">
         <Logo />
-        <UserSwitcher />
+        <SignedInUser />
       </header>
 
       {/* On tablet and below the sidebar becomes a horizontal bar above the

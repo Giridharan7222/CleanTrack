@@ -1,7 +1,7 @@
 import request from "supertest";
 import app from "../../src/app";
 import { AuditLog, CleaningRecord } from "../../src/models";
-import { createEquipment, cleaningRecordPayload } from "../setup/factories";
+import { createEquipment, cleaningRecordPayload, signInAs } from "../setup/factories";
 
 /**
  * End-to-end audit behaviour against a real database.
@@ -11,8 +11,14 @@ import { createEquipment, cleaningRecordPayload } from "../setup/factories";
  * behaves correctly when it is actually wired to Postgres.
  */
 
-const OPERATOR = "user-1"; // John Mathew
-const VERIFIER = "user-2"; // David Chen
+// Two signed-in users, so "who changed this" is still a real question.
+let OPERATOR = "";
+let VERIFIER = "";
+
+beforeEach(async () => {
+  OPERATOR = await signInAs("John Mathew", "OPERATOR");
+  VERIFIER = await signInAs("David Chen", "QA");
+});
 
 describe("audit trail", () => {
   describe("on create", () => {
@@ -21,7 +27,7 @@ describe("audit trail", () => {
 
       const response = await request(app)
         .post(`/api/equipment/${equipment.id}/cleaning-records`)
-        .set("x-user-id", OPERATOR)
+        .set("Cookie", OPERATOR)
         .send(cleaningRecordPayload({ method: "CIP", status: "PENDING" }))
         .expect(201);
 
@@ -45,7 +51,7 @@ describe("audit trail", () => {
       // David logs a cleaning that John performed.
       const response = await request(app)
         .post(`/api/equipment/${equipment.id}/cleaning-records`)
-        .set("x-user-id", VERIFIER)
+        .set("Cookie", VERIFIER)
         .send(cleaningRecordPayload({ cleanedBy: "John Mathew" }))
         .expect(201);
 
@@ -69,7 +75,7 @@ describe("audit trail", () => {
 
       await request(app)
         .post(`/api/equipment/${equipment.id}/cleaning-records`)
-        .set("x-user-id", OPERATOR)
+        .set("Cookie", OPERATOR)
         .send(cleaningRecordPayload())
         .expect(500);
 
@@ -85,7 +91,7 @@ describe("audit trail", () => {
       const equipment = await createEquipment();
       const created = await request(app)
         .post(`/api/equipment/${equipment.id}/cleaning-records`)
-        .set("x-user-id", OPERATOR)
+        .set("Cookie", OPERATOR)
         .send(cleaningRecordPayload({ method: "CIP", status: "PENDING" }))
         .expect(201);
 
@@ -93,7 +99,7 @@ describe("audit trail", () => {
 
       await request(app)
         .put(`/api/cleaning-records/${recordId}`)
-        .set("x-user-id", VERIFIER)
+        .set("Cookie", VERIFIER)
         .send({ method: "Manual Scrub", status: "VERIFIED" })
         .expect(200);
 
@@ -116,14 +122,14 @@ describe("audit trail", () => {
       const payload = cleaningRecordPayload({ method: "CIP", status: "PENDING" });
       const created = await request(app)
         .post(`/api/equipment/${equipment.id}/cleaning-records`)
-        .set("x-user-id", OPERATOR)
+        .set("Cookie", OPERATOR)
         .send(payload)
         .expect(201);
 
       // A form submit sends every field back, but only status actually differs.
       await request(app)
         .put(`/api/cleaning-records/${created.body.data.id}`)
-        .set("x-user-id", VERIFIER)
+        .set("Cookie", VERIFIER)
         .send({ ...payload, status: "VERIFIED" })
         .expect(200);
 
@@ -144,7 +150,7 @@ describe("audit trail", () => {
       const payload = cleaningRecordPayload();
       const created = await request(app)
         .post(`/api/equipment/${equipment.id}/cleaning-records`)
-        .set("x-user-id", OPERATOR)
+        .set("Cookie", OPERATOR)
         .send(payload)
         .expect(201);
 
@@ -153,7 +159,7 @@ describe("audit trail", () => {
 
       await request(app)
         .put(`/api/cleaning-records/${recordId}`)
-        .set("x-user-id", VERIFIER)
+        .set("Cookie", VERIFIER)
         .send(payload)
         .expect(200);
 
@@ -170,13 +176,13 @@ describe("audit trail", () => {
       const equipment = await createEquipment();
       const created = await request(app)
         .post(`/api/equipment/${equipment.id}/cleaning-records`)
-        .set("x-user-id", OPERATOR)
+        .set("Cookie", OPERATOR)
         .send(cleaningRecordPayload({ notes: "Residue observed on the outlet valve." }))
         .expect(201);
 
       await request(app)
         .put(`/api/cleaning-records/${created.body.data.id}`)
-        .set("x-user-id", VERIFIER)
+        .set("Cookie", VERIFIER)
         .send({ notes: null })
         .expect(200);
 
@@ -193,7 +199,7 @@ describe("audit trail", () => {
       const equipment = await createEquipment();
       const created = await request(app)
         .post(`/api/equipment/${equipment.id}/cleaning-records`)
-        .set("x-user-id", OPERATOR)
+        .set("Cookie", OPERATOR)
         .send(cleaningRecordPayload({ method: "CIP" }))
         .expect(201);
 
@@ -203,7 +209,7 @@ describe("audit trail", () => {
 
       await request(app)
         .put(`/api/cleaning-records/${created.body.data.id}`)
-        .set("x-user-id", VERIFIER)
+        .set("Cookie", VERIFIER)
         .send({ method: "Manual Scrub" })
         .expect(500);
 
@@ -221,7 +227,7 @@ describe("audit trail", () => {
       const equipment = await createEquipment();
       const created = await request(app)
         .post(`/api/equipment/${equipment.id}/cleaning-records`)
-        .set("x-user-id", OPERATOR)
+        .set("Cookie", OPERATOR)
         .send(cleaningRecordPayload({ method: "CIP", status: "PENDING" }))
         .expect(201);
 
@@ -229,18 +235,19 @@ describe("audit trail", () => {
 
       await request(app)
         .put(`/api/cleaning-records/${recordId}`)
-        .set("x-user-id", VERIFIER)
+        .set("Cookie", VERIFIER)
         .send({ method: "Manual Scrub" })
         .expect(200);
 
       await request(app)
         .put(`/api/cleaning-records/${recordId}`)
-        .set("x-user-id", VERIFIER)
+        .set("Cookie", VERIFIER)
         .send({ status: "VERIFIED" })
         .expect(200);
 
       const response = await request(app)
         .get(`/api/cleaning-records/${recordId}/audit`)
+        .set("Cookie", OPERATOR)
         .expect(200);
 
       expect(response.body.data).toHaveLength(3);
@@ -263,13 +270,17 @@ describe("audit trail", () => {
     it("404s for a record that does not exist", async () => {
       const response = await request(app)
         .get("/api/cleaning-records/00000000-0000-4000-8000-000000000000/audit")
+        .set("Cookie", OPERATOR)
         .expect(404);
 
       expect(response.body.error.code).toBe("NOT_FOUND");
     });
 
     it("422s for a malformed record id", async () => {
-      const response = await request(app).get("/api/cleaning-records/not-a-uuid/audit").expect(422);
+      const response = await request(app)
+        .get("/api/cleaning-records/not-a-uuid/audit")
+        .set("Cookie", OPERATOR)
+        .expect(422);
 
       expect(response.body.error.code).toBe("VALIDATION_ERROR");
     });

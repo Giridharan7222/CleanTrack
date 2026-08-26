@@ -45,7 +45,7 @@ The audit trail is the point of the product, so it is the part the design bends 
 - A complete field-level audit trail, written transactionally on create and update.
 - An audit history endpoint, and a UI panel that renders it as a readable timeline.
 - Server-side validation with structured, per-field error responses.
-- A "current user" abstraction that makes the audit trail's _who_ real (see [Known limitations](#known-limitations)).
+- Sign-up and sign-in with bcrypt-hashed passwords and httpOnly cookie sessions, so the audit trail's _who_ is a verified identity rather than a client-supplied claim.
 
 ## Tech stack
 
@@ -84,10 +84,10 @@ db/                            PostgreSQL + Flyway
 
 apps/api/
   src/
-    config/                    env, Sequelize instance, mock user roster
-    models/                    Equipment, CleaningRecord, AuditLog
+    config/                    env and the Sequelize instance
+    models/                    User, Equipment, CleaningRecord, AuditLog
     validation/                Zod request schemas
-    middleware/                validate, currentUser, errorHandler
+    middleware/                authenticate, validate, errorHandler
     repositories/              database access
     services/                  business rules + transactions
     controllers/  routes/      HTTP layer
@@ -128,7 +128,15 @@ npm run db:migrate        # apply the schema migrations, then the demo data
 npm run dev               # API on :4000, web on :5173
 ```
 
-Open **http://localhost:5173**.
+Open **http://localhost:5173**. Sign in with any seeded account, or create your own:
+
+| Email                         | Role                  |
+| ----------------------------- | --------------------- |
+| `john.mathew@cleantrack.test` | Cleaning Operator     |
+| `david.chen@cleantrack.test`  | QA Verifier           |
+| `priya.nair@cleantrack.test`  | Production Supervisor |
+
+All seeded accounts share the password **`CleanTrack2026!`** — a demo fixture, stated here rather than left to be discovered.
 
 The seed loads a small but plausible plant — 10 pieces of equipment, 104 cleaning records and 114 audit entries across 6 users. `MIX-001` carries 26 records so pagination is exercised on first load, `GRAN-002` carries none so the empty state is reachable, `COAT-001`'s top row has a four-entry history touched by four different people, and two units are `RETIRED` while keeping their history.
 
@@ -178,13 +186,14 @@ Because Flyway records what it has applied, seeding happens once per database. T
 
 Schema migrations applied so far:
 
-| Version | Purpose                                                           |
-| ------- | ----------------------------------------------------------------- |
-| `V1001` | `equipment_status` enum, `equipment` table                        |
-| `V1002` | `cleaning_status` enum, `cleaning_records` table                  |
-| `V1003` | `audit_action` enum, `audit_logs` table with JSONB `changes`      |
-| `V1004` | Indexes                                                           |
-| `V1005` | Re-index the cleaning log on `cleaned_at` instead of `created_at` |
+| Version | Purpose                                                                   |
+| ------- | ------------------------------------------------------------------------- |
+| `V1001` | `equipment_status` enum, `equipment` table                                |
+| `V1002` | `cleaning_status` enum, `cleaning_records` table                          |
+| `V1003` | `audit_action` enum, `audit_logs` table with JSONB `changes`              |
+| `V1004` | Indexes                                                                   |
+| `V1005` | Re-index the cleaning log on `cleaned_at` instead of `created_at`         |
+| `V1006` | `users` table, and `audit_logs.changed_by_id` linking entries to accounts |
 
 Seed migrations:
 
@@ -250,10 +259,12 @@ npm run test:int    # integration tests — needs Docker + `npm run db:up`
 | Suite                        | Count | What it covers                                                                                                                                           |
 | ---------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/api/tests/unit`        | 33    | The audit diff engine and pagination arithmetic. Pure functions, milliseconds, no infrastructure.                                                        |
-| `apps/api/tests/integration` | 51    | Real Postgres via Supertest: audit behaviour, transaction rollback, pagination boundaries, validation and error codes.                                   |
+| `apps/api/tests/integration` | 74    | Real Postgres via Supertest: authentication, audit behaviour, transaction rollback, pagination boundaries, validation and error codes.                   |
 | `apps/web/src`               | 23    | The audit timeline's rendering rules, the pagination control, and — most importantly — that the edit form submits only fields the user actually changed. |
 
-The integration suite creates a separate `cleantrack_test` database and applies the same Flyway migrations to it, so it tests the real schema rather than one an ORM invented. It refuses to run against any database whose name does not end in `_test`.
+The integration suite creates a separate `cleantrack_test` database and applies the same Flyway migrations to it (schema track only — the suites build their own fixtures), so it tests the real schema rather than one an ORM invented. It refuses to run against any database whose name does not end in `_test`.
+
+**Run one integration suite at a time.** Every test truncates the shared tables in `beforeEach`, so two concurrent `test:int` runs will wipe each other's data mid-test and fail in confusing ways. `--runInBand` serialises tests within a run, not across runs.
 
 ## API reference
 
@@ -295,14 +306,20 @@ Base path `/api`. Responses use three shapes and nothing else:
 | ------ | --------------------------------- | ---------------------------- |
 | `GET`  | `/api/cleaning-records/:id/audit` | `?page&limit`. Newest first. |
 
-### Users
+### Authentication
 
-| Method | Path            | Notes                                            |
-| ------ | --------------- | ------------------------------------------------ |
-| `GET`  | `/api/users`    | The fixed roster backing the UI's user switcher. |
-| `GET`  | `/api/users/me` | Who the API considers the caller to be.          |
+| Method | Path               | Notes                                                                    |
+| ------ | ------------------ | ------------------------------------------------------------------------ |
+| `POST` | `/api/auth/signup` | `{ name, email, password, role? }`. Creates the account and signs in.    |
+| `POST` | `/api/auth/login`  | `{ email, password }`.                                                   |
+| `POST` | `/api/auth/logout` | Clears the session. Safe to call without one.                            |
+| `GET`  | `/api/auth/me`     | The signed-in user, or `null`. Never a 401 — "nobody" is a valid answer. |
 
-Send `x-user-id: user-1 | user-2 | user-3` to act as a given user. That value becomes the audit trail's `changedBy`.
+The session is a JWT in an **httpOnly cookie**, so page script cannot read it and an XSS bug cannot exfiltrate it. Both the Vite dev server and the production nginx config proxy `/api` on the front-end's own origin, which is what makes a same-site cookie workable without CORS gymnastics.
+
+**Every route outside `/api/auth` requires a session.** The guard is mounted once on the router rather than per-route, so a new endpoint is protected by default.
+
+The audit trail's `changedBy` comes from the verified session and is never read from the request body — a client cannot attribute a change to someone else.
 
 ### Status codes
 
@@ -318,18 +335,28 @@ Send `x-user-id: user-1 | user-2 | user-3` to act as a given user. That value be
 ### Try it
 
 ```bash
-EQ=$(curl -s localhost:4000/api/equipment?search=MIX-001 | jq -r '.data[0].id')
+# Sign in, keeping the session cookie in a jar.
+curl -s -c jar.txt -X POST localhost:4000/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"john.mathew@cleantrack.test","password":"CleanTrack2026!"}' | jq '.data'
 
-REC=$(curl -s -X POST localhost:4000/api/equipment/$EQ/cleaning-records \
-  -H 'Content-Type: application/json' -H 'x-user-id: user-1' \
+EQ=$(curl -s -b jar.txt 'localhost:4000/api/equipment?search=MIX-001' | jq -r '.data[0].id')
+
+REC=$(curl -s -b jar.txt -X POST localhost:4000/api/equipment/$EQ/cleaning-records \
+  -H 'Content-Type: application/json' \
   -d '{"cleanedBy":"John Mathew","cleanedAt":"2026-08-26T08:00:00.000Z","method":"CIP","status":"PENDING"}' \
   | jq -r '.data.id')
 
-curl -s -X PUT localhost:4000/api/cleaning-records/$REC \
-  -H 'Content-Type: application/json' -H 'x-user-id: user-2' \
+# Sign in as someone else, then edit — the audit trail records the new actor.
+curl -s -c jar.txt -X POST localhost:4000/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"david.chen@cleantrack.test","password":"CleanTrack2026!"}' > /dev/null
+
+curl -s -b jar.txt -X PUT localhost:4000/api/cleaning-records/$REC \
+  -H 'Content-Type: application/json' \
   -d '{"method":"Manual Scrub","status":"VERIFIED"}' > /dev/null
 
-curl -s localhost:4000/api/cleaning-records/$REC/audit | jq '.data'
+curl -s -b jar.txt localhost:4000/api/cleaning-records/$REC/audit | jq '.data'
 ```
 
 ## The audit trail
@@ -412,10 +439,10 @@ Full reasoning is in [NOTES.md](NOTES.md). In brief:
 
 Stated plainly, because the alternative is implying guarantees that do not exist:
 
-- **There is no authentication.** The acting user comes from an `x-user-id` header checked against a fixed roster in [`config/users.ts`](apps/api/src/config/users.ts). Anyone can claim to be anyone. This was a deliberate scope decision — real auth would add a users table, hashing, sessions and route guards without changing anything about the audit behaviour under evaluation — and it is confined to one middleware so it can be replaced without touching a service or a model.
-- **No authorisation or roles.** The roster carries role labels, but nothing enforces them.
+- **Authentication is deliberately simple.** Signup, login, logout and a session cookie — no password reset, email verification, refresh-token rotation, account lockout, rate limiting on login attempts, or third-party providers. Each is real work that would change nothing about the audit behaviour under evaluation.
+- **No authorisation.** Every signed-in user can do everything. Roles are recorded and displayed, but nothing enforces them — notably, the same person can log a cleaning and verify it, which a regulated deployment would forbid.
 - **Equipment changes are not audited.** Only cleaning records are, as specified.
-- **`audit_logs.changed_by` is free text**, not a foreign key, because there is no users table yet.
+- **`audit_logs.changed_by` is a name snapshot**, kept alongside the `changed_by_id` foreign key rather than replaced by it. That is deliberate — an audit entry must read the same years later, so a later rename must not rewrite history — but it does mean the name is not normalised.
 - **Audit history is append-only by convention and constraint, not by database permissions.** A superuser with direct database access could still alter it; a real regulated deployment would use restricted roles and likely write-once storage.
 - **No rate limiting, no request logging, no tracing.**
 - **Only the first page of audit history is shown in the UI drawer** (with a count of the rest). The endpoint paginates fully.

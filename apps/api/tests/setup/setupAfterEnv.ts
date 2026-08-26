@@ -21,7 +21,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   // Truncating rather than re-migrating keeps each test fast while guaranteeing
   // isolation. CASCADE is required because of the RESTRICT foreign keys.
-  await database.query("TRUNCATE TABLE audit_logs, cleaning_records, equipment CASCADE");
+  await database.query("TRUNCATE TABLE audit_logs, cleaning_records, equipment, users CASCADE");
 });
 
 afterAll(async () => {

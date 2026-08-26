@@ -34,6 +34,23 @@ export const appConfig = {
   port: intFromEnv(process.env.PORT, 4000),
   webOrigin: process.env.WEB_ORIGIN ?? "http://localhost:5173",
 
+  auth: {
+    /**
+     * Signing secret for session tokens. There is no safe default: a hard-coded
+     * fallback would ship a secret every deployment shares, so production must
+     * set this explicitly and the server refuses to start otherwise (server.ts).
+     */
+    jwtSecret: process.env.JWT_SECRET ?? "cleantrack-development-secret-do-not-use-in-production",
+    /**
+     * Sessions last a working shift rather than indefinitely. Long enough that
+     * an operator is not re-authenticating mid-task; short enough that an
+     * unattended terminal stops being useful by the next one.
+     */
+    sessionTtlHours: intFromEnv(process.env.SESSION_TTL_HOURS, 12),
+    /** bcrypt work factor. 12 is the current sensible default. */
+    bcryptRounds: intFromEnv(process.env.BCRYPT_ROUNDS, 12),
+  },
+
   database: {
     // A full URL wins when present (hosted Postgres); otherwise assemble from parts.
     // Ignored under NODE_ENV=test so a stray DATABASE_URL cannot point the suite

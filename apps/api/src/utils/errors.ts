@@ -8,6 +8,8 @@
 
 export const ErrorCode = {
   VALIDATION_ERROR: "VALIDATION_ERROR",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
   BAD_REQUEST: "BAD_REQUEST",
   NOT_FOUND: "NOT_FOUND",
   CONFLICT: "CONFLICT",
@@ -18,6 +20,8 @@ export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 
 export const HTTP_STATUS: Record<ErrorCode, number> = {
   VALIDATION_ERROR: 422,
+  UNAUTHORIZED: 401,
+  FORBIDDEN: 403,
   BAD_REQUEST: 400,
   NOT_FOUND: 404,
   CONFLICT: 409,
@@ -51,6 +55,20 @@ export class ValidationError extends AppError {
 export class BadRequestError extends AppError {
   constructor(message = "Bad request") {
     super(ErrorCode.BAD_REQUEST, message);
+  }
+}
+
+/** 401 — not signed in, or the session is no longer valid. */
+export class UnauthorizedError extends AppError {
+  constructor(message = "Authentication required") {
+    super(ErrorCode.UNAUTHORIZED, message);
+  }
+}
+
+/** 403 — signed in, but not permitted to do this. */
+export class ForbiddenError extends AppError {
+  constructor(message = "You do not have permission to do this") {
+    super(ErrorCode.FORBIDDEN, message);
   }
 }
 

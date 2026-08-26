@@ -7,7 +7,7 @@ import { Button } from "./ui/Button";
 import { Field, Select, TextArea, TextInput } from "./ui/Field";
 import { useToast } from "./ui/Toast";
 import { useCreateCleaningRecord, useUpdateCleaningRecord } from "@/hooks/useCleaningRecords";
-import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { useAuth } from "@/hooks/useAuth";
 import { fromDateTimeLocal, toDateTimeLocal } from "@/lib/format";
 import { ApiError } from "@/services/apiClient";
 import type { CleaningRecord } from "@/types/api";
@@ -61,7 +61,7 @@ export function CleaningRecordFormModal({
   const toast = useToast();
   // Only the name is used, and depending on the whole user object would make
   // this component re-run its reset effect on any identity change of that object.
-  const currentUserName = useCurrentUser().currentUser?.name ?? "";
+  const currentUserName = useAuth().user?.name ?? "";
   const createMutation = useCreateCleaningRecord(equipmentId);
   const updateMutation = useUpdateCleaningRecord(equipmentId);
 

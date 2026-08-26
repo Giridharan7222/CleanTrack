@@ -7,6 +7,13 @@ import { appConfig } from "./config/app";
  * that will 500 on every request is worse than failing loudly at boot.
  */
 async function start(): Promise<void> {
+  // A shared default secret would let anyone forge a session token for any
+  // deployment running this code. Refusing to boot is the only safe response.
+  if (appConfig.isProduction && !process.env.JWT_SECRET) {
+    console.error("[api] JWT_SECRET must be set in production. Refusing to start.");
+    process.exit(1);
+  }
+
   try {
     await database.authenticate();
     console.info(
