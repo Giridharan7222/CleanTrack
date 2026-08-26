@@ -6,7 +6,6 @@ import type { CurrentUser } from "../config/users";
  * route, hence non-optional.
  */
 declare global {
-  // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
     interface Request {
       currentUser: CurrentUser;

@@ -1,0 +1,129 @@
+@import "tailwindcss";
+
+/**
+ * CleanTrack design tokens.
+ *
+ * The palette is deliberately narrow: a neutral slate scale carries almost the
+ * entire interface, and colour is reserved for status and the primary action.
+ * In an operational tool that people read all day, colour that means something
+ * only works if most of the screen has none.
+ *
+ * Registered under Tailwind's @theme so they are available as utilities
+ * (bg-surface, text-muted, border-subtle …) rather than living in a parallel
+ * system of custom classes.
+ */
+@theme {
+  /* Surfaces — page, cards, and the raised header/sidebar. */
+  --color-canvas: oklch(0.985 0.002 250);
+  --color-surface: oklch(1 0 0);
+  --color-surface-sunken: oklch(0.975 0.003 250);
+  --color-surface-hover: oklch(0.968 0.004 250);
+
+  /* Borders: one hairline for structure, one stronger for emphasis. */
+  --color-subtle: oklch(0.918 0.005 250);
+  --color-strong: oklch(0.855 0.008 250);
+
+  /* Text: three levels of hierarchy, no more. */
+  --color-ink: oklch(0.23 0.014 258);
+  --color-ink-muted: oklch(0.5 0.014 258);
+  --color-ink-faint: oklch(0.63 0.012 258);
+
+  /* Primary — a deep, desaturated indigo. Serious rather than energetic. */
+  --color-primary: oklch(0.47 0.13 264);
+  --color-primary-hover: oklch(0.42 0.13 264);
+  --color-primary-soft: oklch(0.955 0.02 264);
+  --color-primary-ring: oklch(0.62 0.13 264);
+
+  /* Status.
+     VERIFIED reads positive but muted — in a compliance tool, a verified record
+     is the normal state, not a celebration.
+     PENDING is amber: attention, not alarm.
+     RETIRED is pure neutral, so retired equipment recedes without adding noise. */
+  --color-verified-fg: oklch(0.43 0.1 158);
+  --color-verified-bg: oklch(0.955 0.03 158);
+  --color-verified-border: oklch(0.87 0.05 158);
+
+  --color-pending-fg: oklch(0.48 0.11 75);
+  --color-pending-bg: oklch(0.96 0.04 85);
+  --color-pending-border: oklch(0.88 0.06 85);
+
+  --color-retired-fg: oklch(0.5 0.012 258);
+  --color-retired-bg: oklch(0.955 0.004 258);
+  --color-retired-border: oklch(0.89 0.006 258);
+
+  --color-danger: oklch(0.52 0.19 25);
+  --color-danger-hover: oklch(0.46 0.19 25);
+  --color-danger-soft: oklch(0.96 0.03 25);
+  --color-danger-border: oklch(0.87 0.07 25);
+
+  /* Audit values: removed reads as "was", added as "is now". */
+  --color-audit-old-fg: oklch(0.52 0.013 258);
+  --color-audit-old-bg: oklch(0.958 0.004 258);
+  --color-audit-new-fg: oklch(0.32 0.05 264);
+  --color-audit-new-bg: oklch(0.955 0.022 264);
+
+  --radius-control: 0.375rem;
+
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* A single, consistent focus treatment everywhere — keyboard users should
+     never have to guess where they are. */
+  :focus-visible {
+    outline: 2px solid var(--color-primary-ring);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  /* Tabular figures keep counts, dates and page numbers from shifting width as
+     they change, which otherwise makes dense tables twitch on every refetch. */
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::placeholder {
+    color: var(--color-ink-faint);
+  }
+}
+
+@layer utilities {
+  /* Visible only to screen readers — used for table captions and live regions. */
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

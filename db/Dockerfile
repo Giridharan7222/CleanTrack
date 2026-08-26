@@ -5,8 +5,9 @@ FROM flyway/flyway:11-alpine
 COPY run-migrations.sh /flyway/run-migrations.sh
 COPY migrations /flyway/sql
 
-USER root
+# The alpine image already runs as root and defines no unprivileged user, so
+# there is no USER to switch back to. This container exists for the seconds it
+# takes to apply migrations and is then discarded.
 RUN chmod +x /flyway/run-migrations.sh
-USER flyway
 
 ENTRYPOINT ["/flyway/run-migrations.sh"]

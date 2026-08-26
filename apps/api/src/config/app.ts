@@ -45,6 +45,7 @@ export const appConfig = {
     user: process.env.POSTGRES_USER ?? "postgres",
     password: process.env.POSTGRES_PASSWORD ?? "password",
     ssl: boolFromEnv(process.env.DATABASE_SSL, false),
+    logging: boolFromEnv(process.env.DATABASE_LOGGING, false),
     pool: {
       max: intFromEnv(process.env.DATABASE_POOL_MAX, 10),
       min: intFromEnv(process.env.DATABASE_POOL_MIN, 0),

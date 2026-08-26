@@ -1,6 +1,8 @@
 import js from "@eslint/js";
 import globals from "globals";
 import tseslint from "typescript-eslint";
+import reactHooks from "eslint-plugin-react-hooks";
+import reactRefresh from "eslint-plugin-react-refresh";
 
 export default tseslint.config(
   { ignores: ["**/dist/**", "**/node_modules/**", "**/coverage/**"] },
@@ -55,6 +57,26 @@ export default tseslint.config(
       parserOptions: {
         ecmaFeatures: { jsx: true },
       },
+    },
+    plugins: {
+      "react-hooks": reactHooks,
+      "react-refresh": reactRefresh,
+    },
+    rules: {
+      // Hook rules catch real bugs (stale closures, conditional hooks), so they
+      // are errors rather than warnings.
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "error",
+      // Exporting a non-component from a component module silently breaks Fast
+      // Refresh. Where that is intentional (a context provider paired with its
+      // hook) the file disables it explicitly.
+      "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
+    },
+  },
+  {
+    files: ["apps/web/**/*.test.{ts,tsx}"],
+    languageOptions: {
+      globals: { ...globals.browser, ...globals.node },
     },
   },
   {

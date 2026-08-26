@@ -1,0 +1,68 @@
+/**
+ * The API contract, mirroring apps/api/src/types.
+ *
+ * Hand-written rather than generated: the surface is small, and a shared package
+ * or codegen step would be more machinery than three interfaces justify. The
+ * integration tests are what actually keep the two ends honest.
+ */
+
+export type EquipmentStatus = "ACTIVE" | "RETIRED";
+export type CleaningStatus = "PENDING" | "VERIFIED";
+export type AuditAction = "CREATED" | "UPDATED";
+
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface Paginated<T> {
+  data: T[];
+  pagination: PaginationMeta;
+}
+
+export interface Equipment {
+  id: string;
+  name: string;
+  code: string;
+  status: EquipmentStatus;
+  /** Present on list responses only. */
+  cleaningRecordCount?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CleaningRecord {
+  id: string;
+  equipmentId: string;
+  cleanedBy: string;
+  cleanedAt: string;
+  method: string;
+  notes: string | null;
+  status: CleaningStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A single field's transition. `null` means the field was empty on that side. */
+export interface FieldChange {
+  old: string | null;
+  new: string | null;
+}
+
+export interface AuditEntry {
+  id: string;
+  cleaningRecordId: string;
+  changedBy: string;
+  changedAt: string;
+  action: AuditAction;
+  /** Only the fields that changed. */
+  changes: Record<string, FieldChange>;
+}
+
+export interface User {
+  id: string;
+  name: string;
+  role: string;
+}

@@ -1,3 +1,9 @@
+# An explicit project name, not the default (which would be the parent directory,
+# "db"). Several other repositories on a typical machine also keep their compose
+# file in a db/ directory, and Compose would treat all of them as the same
+# project — listing each other's containers as orphans and replacing them.
+name: cleantrack
+
 services:
   postgres:
     image: postgres:16-alpine

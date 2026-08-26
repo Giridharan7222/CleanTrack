@@ -40,11 +40,11 @@ export default async function globalSetup(): Promise<void> {
   try {
     await admin.connect();
   } catch (error) {
-    throw new Error(
-      `Cannot reach Postgres at ${host}:${port}.\n` +
-        `Start it with:  npm run db:up\n` +
-        `(original error: ${(error as Error).message})`,
-    );
+    // `cause` keeps the driver's original error attached for debugging while the
+    // message tells the developer the one thing they can act on.
+    throw new Error(`Cannot reach Postgres at ${host}:${port}. Start it with: npm run db:up`, {
+      cause: error,
+    });
   }
 
   const existing = await admin.query("SELECT 1 FROM pg_database WHERE datname = $1", [dbName]);

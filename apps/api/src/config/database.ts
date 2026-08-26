@@ -4,7 +4,10 @@ import models from "../models";
 
 const options = {
   dialect: "postgres" as const,
-  logging: appConfig.env === "development" ? console.debug : false,
+  // Opt-in rather than on-by-default in development: every request would
+  // otherwise bury the application's own output in generated SQL.
+  // Set DATABASE_LOGGING=true when you need to see the queries.
+  logging: appConfig.database.logging ? (sql: string) => console.debug(sql) : false,
   dialectOptions: {
     ssl: appConfig.database.ssl ? { require: true, rejectUnauthorized: false } : false,
   },

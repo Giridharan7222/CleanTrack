@@ -1,5 +1,5 @@
 import type { NextFunction, Request, RequestHandler, Response } from "express";
-import { z, type ZodError, type ZodType } from "zod";
+import type { ZodError, ZodType } from "zod";
 import { ValidationError } from "../utils/errors";
 
 /**
@@ -12,13 +12,15 @@ import { ValidationError } from "../utils/errors";
  * definition of what a valid request looks like.
  */
 
-const requestSchema = z.object({
-  body: z.unknown().optional(),
-  params: z.unknown().optional(),
-  query: z.unknown().optional(),
-});
-
-type RequestSchema = ZodType<z.infer<typeof requestSchema>>;
+/**
+ * Any schema shaped like a request. Each resource schema declares only the
+ * parts it cares about, so `body`, `params` and `query` are all optional here.
+ */
+type RequestSchema = ZodType<{
+  body?: unknown;
+  params?: unknown;
+  query?: unknown;
+}>;
 
 /**
  * Collapse Zod's issue list into `field → message`.
