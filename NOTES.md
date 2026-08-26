@@ -80,6 +80,19 @@ What I did take from keyset thinking is the tiebreaker: every `ORDER BY` ends wi
 
 If this needed to scale to a cross-plant audit feed, I would switch that endpoint to keyset with a `(cleaned_at, id)` cursor and drop the total count from its response.
 
+### Why seeding lives in Flyway rather than in the application
+
+Demo data is a second Flyway track (`db/migrations/seeder/V2xxx__*.sql`) with its own history table, applied after the schema track by the same `run-migrations.sh`. That mirrors the migration layout used elsewhere in our codebase, and it buys real things: seeding needs no Node toolchain, `docker compose up` produces a populated database with nothing extra to run, and Flyway's history means bringing the stack up twice does not re-seed.
+
+**The cost is worth stating plainly, because it is a genuine loss.** An earlier version wrote the seed through the service layer, so the demo's audit history was produced by `calculateAuditDiff` itself. Now `V2003__seed_audit_history.sql` reproduces that logic in SQL. Two consequences:
+
+1. **The seeded audit rows demonstrate the format, not the engine.** They no longer prove the diff logic works. The unit and integration tests are what prove it — which was always true, but the seed used to be a second, independent check and no longer is.
+2. **There are two implementations of the audit shape.** If `AUDITED_FIELDS` gains a field, `V2003` must be updated to match or the seeded history quietly falls out of step with what the running application writes.
+
+Two things reduce the blast radius. The `CREATED` entries are _derived_ from the cleaning records with `jsonb_build_object` rather than typed out, so they cannot drift from the rows they describe. And the `UPDATED` block reads each record's current value before writing the transition, raising an exception if a scripted edit would change nothing — the same rule the service enforces by writing no entry. That guard earned its place immediately: it caught two bad edits on the first run against a fresh database and rolled the whole migration back.
+
+If I were choosing freely I would keep the seed in the application for the audit rows specifically, precisely because that is the feature under evaluation. Seeding structural data — the equipment list — belongs in Flyway either way.
+
 ### Why deleting equipment is restricted rather than cascading
 
 `DELETE /api/equipment/:id` succeeds only when the equipment has zero cleaning records. Otherwise it returns `409` telling the caller to set the status to `RETIRED`.
@@ -121,7 +134,7 @@ Tailwind is the one styling dependency, with the palette defined as CSS variable
 - **No sorting controls on tables.** Adding them means either sorting client-side within a page (wrong, and misleading) or plumbing a validated `sort` parameter through to indexed columns. The latter is the right implementation, but the brief said not to over-build, and the fixed sorts are the ones these tables are actually read in.
 - **Search is `ILIKE '%term%'`.** Correct and safe (parameterised by Sequelize), but it cannot use a B-tree index. At a few thousand pieces of equipment that is irrelevant; a trigram index or full-text search would be the fix if it were not.
 - **The audit drawer shows only the first page of history.** With a count of the rest. The endpoint paginates fully — the UI just does not need infinite scroll to make its point.
-- **`seed.ts` writes through the service layer** rather than doing bulk inserts. It is slower, and it means the demo's audit history is real rather than fabricated. A seed that hand-writes audit rows would make the feature look right while proving nothing about whether it works.
+- **Seeding is a Flyway `seeder` track, not an application script.** See below — it is a trade I would flag in review rather than one I would defend as obviously right.
 - **Timestamps are formatted `26 Aug 2026, 10:00`**, never `08/26/2026`. In a document intended for regulatory review, a date a UK and a US reader parse differently is not acceptable.
 
 ---

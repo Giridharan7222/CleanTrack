@@ -1,16 +1,24 @@
 #!/bin/sh
 #
-# Runs the Flyway schema track against the target database.
+# Runs the Flyway migrations against the target database, in two tracks:
+#
+#   schema  — structural DDL (db/migrations/schema/V1xxx__*.sql)
+#   seeder  — demo data      (db/migrations/seeder/V2xxx__*.sql)
+#
+# Each track keeps its own Flyway history table, so the two version series are
+# independent: a new seeder file never disturbs the schema history, and a
+# database can be migrated without being seeded.
 #
 # Connection is taken from (in order of precedence):
 #   FLYWAY_URL  →  DATABASE_URL  →  POSTGRES_HOST/PORT/DB
 #
-# Only the `schema` track exists. Demo data is loaded by the TypeScript seed
-# script (apps/api/src/scripts/seed.ts), which writes through the real service
-# layer so the seeded audit history is genuine rather than hand-written SQL.
+# Set FLYWAY_SKIP_SEED=true to apply the schema track only — that is what the
+# integration-test bootstrap does, since those suites build their own fixtures.
 set -eu
 
 FLYWAY_SQL_ROOT="${FLYWAY_SQL_ROOT:-/flyway/sql}"
+FLYWAY_SCHEMA_TABLE="${FLYWAY_SCHEMA_TABLE:-flyway_schema_history}"
+FLYWAY_SEED_TABLE="${FLYWAY_SEED_TABLE:-flyway_schema_history_seeder}"
 
 if [ -n "${DATABASE_URL:-}" ] && [ -z "${FLYWAY_URL:-}" ]; then
   FLYWAY_URL="$DATABASE_URL"
@@ -39,7 +47,18 @@ fi
 echo "Running schema migrations against ${FLYWAY_URL}"
 flyway $ARGS \
   -locations="filesystem:${FLYWAY_SQL_ROOT}/schema" \
-  -table="flyway_schema_history" \
+  -table="$FLYWAY_SCHEMA_TABLE" \
+  migrate
+
+if [ "${FLYWAY_SKIP_SEED:-false}" = "true" ]; then
+  echo "Skipping seed migrations (FLYWAY_SKIP_SEED=true)."
+  exit 0
+fi
+
+echo "Running seed migrations"
+flyway $ARGS \
+  -locations="filesystem:${FLYWAY_SQL_ROOT}/seeder" \
+  -table="$FLYWAY_SEED_TABLE" \
   migrate
 
 echo "Migrations complete."

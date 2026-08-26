@@ -25,13 +25,7 @@ const base = {
 };
 
 module.exports = {
-  collectCoverageFrom: [
-    "src/**/*.ts",
-    "!src/server.ts",
-    "!src/scripts/**",
-    "!src/types/**",
-    "!src/models/index.ts",
-  ],
+  collectCoverageFrom: ["src/**/*.ts", "!src/server.ts", "!src/types/**", "!src/models/index.ts"],
   projects: [
     {
       ...base,

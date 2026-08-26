@@ -1,9 +1,9 @@
 # The whole stack in one command:
 #
 #   docker compose up --build
-#   docker compose run --rm seed     # optional demo data
 #
-# Then open http://localhost:8080.
+# Then open http://localhost:8080. The migrator applies the schema and the
+# demo data before the API is allowed to start.
 #
 # For day-to-day development prefer `npm run db:up && npm run dev`, which gives
 # hot reload. This file exists so the project can be run by someone who does not
@@ -30,8 +30,10 @@ services:
       timeout: 5s
       retries: 10
 
-  # Runs the Flyway schema track and exits. The API waits for it to complete
-  # successfully, so the app can never start against an unmigrated database.
+  # Runs both Flyway tracks (schema, then seed data) and exits. The API waits
+  # for it to complete successfully, so the app can never start against an
+  # unmigrated database. Flyway records what it has applied, so bringing the
+  # stack up repeatedly does not re-seed.
   migrator:
     build:
       context: ./db
@@ -96,29 +98,6 @@ services:
         condition: service_healthy
     ports:
       - "8080:80"
-    networks: [cleantrack-net]
-
-  # Optional demo data. Not part of `up` — seeding truncates the tables, which
-  # should never happen implicitly on a restart.
-  #   docker compose run --rm seed
-  seed:
-    build:
-      context: .
-      dockerfile: apps/api/Dockerfile
-      target: build
-    profiles: ["tools"]
-    depends_on:
-      migrator:
-        condition: service_completed_successfully
-    environment:
-      NODE_ENV: development
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: 5432
-      POSTGRES_DB: ${POSTGRES_DB:-cleantrack}
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
-    working_dir: /repo
-    command: ["node", "apps/api/dist/scripts/seed.js"]
     networks: [cleantrack-net]
 
 volumes:

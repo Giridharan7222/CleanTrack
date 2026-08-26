@@ -78,7 +78,9 @@ The audit diff itself is a pure function with no database import, which is what 
 ```
 db/                            PostgreSQL + Flyway
   docker-compose.yml           postgres (host port 5434) + migrator
-  migrations/schema/           V1001…V1005
+  run-migrations.sh            applies the schema track, then the seeder track
+  migrations/schema/           V1001…V1005 — structural DDL
+  migrations/seeder/           V2001…V2003 — demo data
 
 apps/api/
   src/
@@ -91,7 +93,6 @@ apps/api/
     controllers/  routes/      HTTP layer
     utils/auditDiff.ts         the audit diff engine
     utils/pagination.ts        offset arithmetic
-    scripts/seed.ts            demo data, written through the services
   tests/
     unit/                      audit diff, pagination (no database)
     integration/               audit, pagination, equipment (real Postgres)
@@ -122,15 +123,14 @@ cp .env.example .env      # defaults work as-is for local development
 npm install
 
 npm run db:up             # start PostgreSQL (host port 5434)
-npm run db:migrate        # apply the Flyway schema migrations
-npm run db:seed           # load demo data with real audit history
+npm run db:migrate        # apply the schema migrations, then the demo data
 
 npm run dev               # API on :4000, web on :5173
 ```
 
 Open **http://localhost:5173**.
 
-The seed leaves `MIX-001` with 26 cleaning records (more than one page) and a few genuine multi-user edit histories, and `GRAN-002` deliberately empty so the empty state is visible.
+The seed loads a small but plausible plant — 10 pieces of equipment, 104 cleaning records and 114 audit entries across 6 users. `MIX-001` carries 26 records so pagination is exercised on first load, `GRAN-002` carries none so the empty state is reachable, `COAT-001`'s top row has a four-entry history touched by four different people, and two units are `RETIRED` while keeping their history.
 
 ## Environment variables
 
@@ -160,13 +160,23 @@ Schema changes are versioned SQL under `db/migrations/schema/`, applied by Flywa
 
 ```bash
 npm run db:up        # start Postgres
-npm run db:migrate   # apply pending migrations
-npm run db:seed      # (re)load demo data — clears the three tables first
+npm run db:migrate   # apply both tracks: schema, then seed data
 npm run db:down      # stop Postgres (data survives in a named volume)
-npm run db:reset     # tear down including the volume, then migrate + seed
+npm run db:reset     # tear down including the volume, then migrate from empty
 ```
 
-Migrations applied so far:
+Migrations run in **two tracks**, each with its own Flyway history table, so the version series are independent — adding demo data never disturbs the schema history:
+
+| Track  | Location                | History table                  | Contents                 |
+| ------ | ----------------------- | ------------------------------ | ------------------------ |
+| schema | `db/migrations/schema/` | `flyway_schema_history`        | `V1xxx` — structural DDL |
+| seeder | `db/migrations/seeder/` | `flyway_schema_history_seeder` | `V2xxx` — demo data      |
+
+Set `FLYWAY_SKIP_SEED=true` to apply the schema only. The integration-test bootstrap does exactly that, since those suites build their own fixtures.
+
+Because Flyway records what it has applied, seeding happens once per database. To reload demo data, either `npm run db:reset` or add a new `V2xxx` file — the same pattern as any other migration.
+
+Schema migrations applied so far:
 
 | Version | Purpose                                                           |
 | ------- | ----------------------------------------------------------------- |
@@ -175,6 +185,14 @@ Migrations applied so far:
 | `V1003` | `audit_action` enum, `audit_logs` table with JSONB `changes`      |
 | `V1004` | Indexes                                                           |
 | `V1005` | Re-index the cleaning log on `cleaned_at` instead of `created_at` |
+
+Seed migrations:
+
+| Version | Purpose                                                                |
+| ------- | ---------------------------------------------------------------------- |
+| `V2001` | 10 pieces of equipment, with fixed ids so later files can address them |
+| `V2002` | 104 cleaning records, generated deterministically per machine          |
+| `V2003` | 114 audit entries — a `CREATED` per record, plus ten scripted edits    |
 
 `flyway clean` is disabled in `db/run-migrations.sh`. In a system whose purpose is an immutable audit trail, a command that drops every table should not be reachable.
 
@@ -213,15 +231,12 @@ The API exposes `GET /health` (process is up) and `GET /ready` (database is reac
 If you would rather not install Node at all, the root `docker-compose.yml` runs the whole stack:
 
 ```bash
-docker compose up --build          # postgres → migrations → api → nginx + web
-docker compose run --rm seed       # optional demo data
+docker compose up --build          # postgres → migrations + seed → api → nginx + web
 ```
 
 Open **http://localhost:8080**. nginx serves the built front-end and proxies `/api` to the API container, so the browser talks to a single origin.
 
 Startup is ordered by health, not by guesswork: the API waits for the migrator to _complete successfully_, and the web container waits for the API's `/ready`. The app can never come up against an unmigrated database.
-
-Seeding is a separate `run` rather than part of `up` because it truncates the tables — that should never happen implicitly on a restart.
 
 For day-to-day development prefer `npm run db:up && npm run dev`, which gives hot reload on both sides.
 

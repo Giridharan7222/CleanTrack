@@ -73,6 +73,9 @@ export default async function globalSetup(): Promise<void> {
       `-url=jdbc:postgresql://postgres:5432/${dbName}`,
       `-user=${user}`,
       `-password=${password}`,
+      // Schema track only. The seeder track (db/migrations/seeder) is demo
+      // data; these suites truncate before every test and build their own
+      // fixtures, so seeding would be wasted work and a source of surprise.
       "-locations=filesystem:/flyway/sql/schema",
       "-baselineOnMigrate=true",
       "-baselineVersion=0",
