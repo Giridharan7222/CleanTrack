@@ -60,7 +60,8 @@ export function AuditDrawer({
   onEdit: (record: CleaningRecord) => void;
 }) {
   const query = useAuditHistory(record?.id ?? null);
-  const entries = query.data?.data ?? [];
+  // Cursor pages accumulate, so flatten them into one chronological list.
+  const entries = query.data?.pages.flatMap((page) => page.data) ?? [];
 
   return (
     <SidePanel
@@ -133,10 +134,13 @@ export function AuditDrawer({
               <Typography id="audit-heading" variant="caption" component="h3" sx={SECTION_HEADING}>
                 Audit trail
               </Typography>
-              {query.data && (
+              {entries.length > 0 && (
                 <Typography variant="caption" color="text.disabled">
-                  {query.data.pagination.total} entr
-                  {query.data.pagination.total === 1 ? "y" : "ies"}
+                  {/* How many are loaded, not how many exist. Keyset trades the
+                      total away, and counting separately would give back the
+                      work it exists to avoid. */}
+                  {entries.length} entr{entries.length === 1 ? "y" : "ies"}
+                  {query.hasNextPage ? " so far" : ""}
                 </Typography>
               )}
             </Stack>
@@ -187,10 +191,17 @@ export function AuditDrawer({
 
             {entries.length > 0 && <AuditTimeline entries={entries} />}
 
-            {query.data && query.data.pagination.totalPages > 1 && (
-              <Typography variant="caption" color="text.disabled" sx={{ mt: 2, display: "block" }}>
-                Showing the {entries.length} most recent entries of {query.data.pagination.total}.
-              </Typography>
+            {query.hasNextPage && (
+              <Button
+                fullWidth
+                variant="outlined"
+                size="small"
+                sx={{ mt: 2 }}
+                onClick={() => void query.fetchNextPage()}
+                loading={query.isFetchingNextPage}
+              >
+                Load older entries
+              </Button>
             )}
           </Box>
         </>

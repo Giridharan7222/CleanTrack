@@ -66,19 +66,42 @@ With three entities this is arguably one layer more than strictly necessary, and
 
 I did not add a separate DTO/mapper layer — `toView()` lives in the service, which is enough at this size.
 
-### Why offset pagination, not keyset
+### Why both: offset for the lists, keyset for the audit trail
 
-The brief offers keyset as a stretch goal. I chose offset deliberately:
+The brief offers keyset as a stretch goal, phrased as "instead of offset". I did not read that as all-or-nothing, because the two endpoints want genuinely different things.
 
-- The UI shows "Page 2 of 5" and "21–40 of 47". Those need a total count, which keyset does not give you.
-- Users of a cleaning log jump to a page and go back; keyset only walks forwards and backwards one page at a time.
-- The dataset is bounded in practice. One machine accumulates on the order of hundreds to low thousands of cleaning records over its service life, and the query is always filtered to a single `equipment_id`.
+**The lists keep offset.** They render "Page 2 of 5" and "21–40 of 47", and let you jump straight to page 4 or change the rows-per-page. A total count and random access are exactly what keyset trades away, so adopting it there would mean removing working UI to satisfy a technique. The datasets are also bounded: one machine accumulates hundreds to low thousands of cleaning records over its service life, and every query is filtered to a single `equipment_id` with a 100-row cap. Offset's real weakness is deep pagination — `OFFSET 100000` makes Postgres walk and discard 100,000 index entries — and that is a problem for an unbounded global feed, not a per-machine log.
 
-Offset's real problem is deep pagination — `OFFSET 100000` makes Postgres walk and discard 100,000 index entries. That is a genuine issue for an unbounded global feed and not one for a per-machine log with a 100-row limit cap.
+**The audit trail uses keyset**, because it is the opposite case in every respect. It is append-only, always read newest-first, and read by scrolling rather than by page number — so there is nothing to give up. `GET /api/cleaning-records/:id/audit` takes `?cursor=&limit=` and returns `{ data, cursor: { limit, hasMore, nextCursor } }`. No `total`, deliberately: knowing how many rows exist means counting them, which is the work keyset exists to avoid, and `hasMore` answers the only question a "load older entries" button actually asks. The drawer therefore says "4 entries so far" rather than "4 of 12".
 
-What I did take from keyset thinking is the tiebreaker: every `ORDER BY` ends with `id`, because rows sharing a timestamp can otherwise be ordered differently between the query for page 1 and the query for page 2 — which is how a row appears twice, or vanishes, while paging. That bug is subtle, real, and independent of which pagination strategy you pick.
+**The detail that makes it actually work.** The cursor predicate is a row-value comparison:
 
-If this needed to scale to a cross-plant audit feed, I would switch that endpoint to keyset with a `(cleaned_at, id)` cursor and drop the total count from its response.
+```sql
+WHERE (changed_at, id) < (:ts, :id)
+```
+
+not the more familiar `changed_at < ts OR (changed_at = ts AND id < id)`. The two are logically identical and I wrote the OR form first — then checked the plan against `idx_audit_logs_record_changed (cleaning_record_id, changed_at DESC, id DESC)`:
+
+```
+row-value → Index Cond: (cleaning_record_id = … AND ROW(changed_at, id) < ROW(…))
+OR form   → Index Cond: (cleaning_record_id = …)
+            Filter:     (changed_at < … OR (changed_at = … AND id < …))
+```
+
+With the OR form the cursor is only a _filter_: Postgres walks the record's entries from the newest and discards them until it passes the cursor. That is the offset problem wearing a different hat — the exact thing keyset is supposed to fix. The row-value form puts the cursor in the index condition, so the database seeks straight to the position.
+
+Worth stating honestly: on the seeded dataset (114 audit rows) the planner picks a bitmap scan and a sort either way, because at that size it makes no difference. The plans above come from forcing an index scan. What is size-independent is that the row-value predicate is _index-usable_ and the OR form is not — which is what decides the behaviour once a record has a long history.
+
+Sequelize has no operator for row-value comparison, so that clause is a `literal` with the values passed through `replacements`. That escapes and substitutes rather than concatenating caller input, so a hand-crafted cursor cannot inject SQL — though it is Sequelize's client-side escaping, not a server-side bind parameter.
+
+**Two smaller decisions:**
+
+- Cursors are base64url-encoded JSON, not a raw `timestamp,id` pair. Opacity is the point: a client that can read a cursor starts constructing them, and the sort key becomes part of the public contract. It is not a security measure and nothing in it is secret.
+- A malformed cursor returns the first page rather than a 422. The likely causes are a stale link or a truncated URL, and an error the reader cannot act on is worse than simply starting again.
+
+**What offset still gave the audit endpoint** that keyset does not: nothing the UI used. It previously reported a total the drawer displayed, which is the one visible regression, and the "N so far" phrasing is the honest replacement.
+
+Finally, the tiebreaker matters in both schemes and is worth calling out separately: every `ORDER BY` in this codebase ends with `id`. Rows sharing a timestamp otherwise order arbitrarily between two queries, which is how a row appears twice or vanishes while paging. That bug is subtle, real, and independent of which pagination strategy you choose.
 
 ### Why seeding lives in Flyway rather than in the application
 

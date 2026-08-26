@@ -22,6 +22,23 @@ export interface Paginated<T> {
   pagination: PaginationMeta;
 }
 
+/**
+ * Keyset pagination metadata, used by the audit history.
+ *
+ * No `total` — that is what keyset trades away, and `hasMore` answers the only
+ * question a "load more" control asks.
+ */
+export interface CursorMeta {
+  limit: number;
+  hasMore: boolean;
+  nextCursor: string | null;
+}
+
+export interface CursorPage<T> {
+  data: T[];
+  cursor: CursorMeta;
+}
+
 export interface Equipment {
   id: string;
   name: string;

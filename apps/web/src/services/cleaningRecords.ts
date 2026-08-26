@@ -36,6 +36,17 @@ export function updateCleaningRecord(id: string, input: Partial<CleaningRecordIn
   return api.put<CleaningRecord>(`/cleaning-records/${id}`, input);
 }
 
-export function getAuditHistory(recordId: string, params: { page?: number }, signal?: AbortSignal) {
-  return api.getPage<AuditEntry>(`/cleaning-records/${recordId}/audit`, { params, signal });
+/**
+ * Audit history, keyset-paginated. Pass the previous page's `nextCursor` to
+ * continue; omit it for the first page.
+ */
+export function getAuditHistory(
+  recordId: string,
+  params: { cursor?: string | null; limit?: number },
+  signal?: AbortSignal,
+) {
+  return api.getCursorPage<AuditEntry>(`/cleaning-records/${recordId}/audit`, {
+    params: { cursor: params.cursor ?? undefined, limit: params.limit },
+    signal,
+  });
 }

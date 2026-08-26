@@ -46,6 +46,7 @@ More detail in [Quick start](#quick-start), the other five accounts in [Demo acc
 ## Contents
 
 - [Run it](#run-it)
+- [Screenshots](#screenshots)
 - [Overview](#overview)
 - [Features](#features)
 - [Tech stack](#tech-stack)
@@ -65,6 +66,56 @@ More detail in [Quick start](#quick-start), the other five accounts in [Demo acc
 - [Known limitations](#known-limitations)
 
 ---
+
+## Screenshots
+
+### Sign in
+
+Sessions are httpOnly cookies, and every change is attributed to the account that made it.
+
+![Sign in](docs/screenshots/01-sign-in.png)
+
+### Create an account
+
+The password rule is a length floor, not a composition rule — length is what actually costs an attacker work. The role is recorded and displayed but does not restrict access yet, and the form says so rather than implying otherwise.
+
+![Create an account](docs/screenshots/02-sign-up.png)
+
+### Equipment list
+
+Search, status filter, per-row cleaning-record counts, and server-side pagination with a rows-per-page selector. Filters live in the URL, so a filtered view is shareable.
+
+![Equipment list](docs/screenshots/03-equipment-list.png)
+
+### Add equipment
+
+![Add equipment](docs/screenshots/04-add-equipment.png)
+
+### Cleaning records
+
+One machine's log, newest cleaning first, filtered by status and paginated in Postgres. `MIX-001` carries 26 records, so the page controls are live.
+
+![Cleaning records](docs/screenshots/05-cleaning-records.png)
+
+### Add a cleaning record
+
+Defaults to the signed-in user and the current time — the common case is logging a cleaning you just performed — without preventing either from being changed.
+
+![Add a cleaning record](docs/screenshots/06-add-cleaning-record.png)
+
+### Audit trail
+
+**The centrepiece.** Field-level `old → new` history for one record, keyset-paginated. Who, when, and exactly what changed, readable without decoding anything: field keys become sentence-case labels, enum values become words, timestamps are formatted unambiguously, and the stored JSONB never reaches the screen.
+
+Note the shape of the history — a `CREATED` entry listing every field as _Empty →_ value, then one `UPDATED` entry per edit carrying **only** the fields that actually changed, each attributed to a different person.
+
+![Audit trail](docs/screenshots/07-audit-trail.png)
+
+### Validation
+
+Per-field errors from the same rules the server enforces, with the user's input preserved rather than cleared.
+
+![Form validation](docs/screenshots/08-form-validation.png)
 
 ## Overview
 
@@ -357,9 +408,9 @@ Base path `/api`. Responses use three shapes and nothing else:
 
 ### Audit
 
-| Method | Path                              | Notes                        |
-| ------ | --------------------------------- | ---------------------------- |
-| `GET`  | `/api/cleaning-records/:id/audit` | `?page&limit`. Newest first. |
+| Method | Path                              | Notes                                                            |
+| ------ | --------------------------------- | ---------------------------------------------------------------- |
+| `GET`  | `/api/cleaning-records/:id/audit` | `?cursor&limit`. Newest first, **keyset-paginated** — see below. |
 
 ### Authentication
 
@@ -450,6 +501,33 @@ The engine is one pure function — [`apps/api/src/utils/auditDiff.ts`](apps/api
 Audit rows are append-only by construction: the repository exports no update or delete, and both foreign keys are `ON DELETE RESTRICT`, so a cleaning record can never be deleted out from under its own history.
 
 ## Pagination
+
+Two schemes, because the two kinds of endpoint want different things.
+
+| Endpoint                            | Scheme              | Why                                                                                                                          |
+| ----------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Equipment and cleaning-record lists | **Offset**          | The UI shows "Page 2 of 5" and jumps to page 4. Both need a total count and random access — exactly what keyset trades away. |
+| Audit history                       | **Keyset (cursor)** | Append-only, always newest-first, read by scrolling. Nothing to give up, and paging deep costs the same as paging shallow.   |
+
+### Keyset — the audit trail
+
+```
+GET /api/cleaning-records/:id/audit?limit=10
+GET /api/cleaning-records/:id/audit?limit=10&cursor=eyJ0cyI6...
+```
+
+```json
+{
+  "data": [ ... ],
+  "cursor": { "limit": 10, "hasMore": true, "nextCursor": "eyJ0cyI6..." }
+}
+```
+
+There is deliberately no `total`: counting the rows is the work keyset exists to avoid, and `hasMore` answers the only question a "load older entries" button asks. Cursors are opaque base64url tokens; a malformed one returns the first page rather than an error, since the likely cause is a stale link.
+
+The predicate is a **row-value comparison** — `(changed_at, id) < (:ts, :id)` — not `changed_at < ts OR (changed_at = ts AND id < id)`. The two are logically identical, but only the first is index-usable: with the OR form Postgres puts the cursor in `Filter` and walks the record's entries discarding rows until it passes it, which is the offset problem in disguise. [NOTES.md](NOTES.md) has the query plans.
+
+### Offset — the lists
 
 Offset pagination, executed in Postgres — `LIMIT`/`OFFSET` via `findAndCountAll`, which returns rows and total count in one round trip. Nothing fetches a full result set and slices it in Node or React.
 

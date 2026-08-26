@@ -1,15 +1,3 @@
-/**
- * Offset pagination helpers.
- *
- * Pagination happens in Postgres (LIMIT/OFFSET via Sequelize's
- * `findAndCountAll`), never by slicing a full result set in Node or in React.
- *
- * Note what is *not* here: parsing. Validating `page` and `limit` is the Zod
- * schemas' job (validation/common.schema.ts), so a bad value is rejected with a
- * 422 before any of this runs. These helpers only do arithmetic on values that
- * are already known-good, which is why they are trivially testable.
- */
-
 import type { PaginationMeta } from "../types/api";
 
 export const DEFAULT_PAGE = 1;
@@ -42,5 +30,68 @@ export function buildPaginationMeta({ page, limit }: PageParams, total: number):
     limit,
     total,
     totalPages: total === 0 ? 0 : Math.ceil(total / limit),
+  };
+}
+
+// ─── Keyset (cursor) pagination ──────────────────────────────────────────────
+/** The position of the last row returned, as an opaque token. */
+export interface Cursor {
+  /** ISO-8601 timestamp of the row's sort column. */
+  ts: string;
+  id: string;
+}
+
+export function encodeCursor(id: string, timestamp: Date | string): string {
+  const payload: Cursor = { ts: new Date(timestamp).toISOString(), id };
+  return Buffer.from(JSON.stringify(payload)).toString("base64url");
+}
+
+/**
+ * Decode a cursor, or return null if it is unusable.
+ *
+ * Null rather than throwing: a malformed cursor is almost always a stale link
+ * or a truncated URL, and the useful response is the first page rather than an
+ * error the user cannot act on.
+ */
+export function decodeCursor(token: string | undefined): Cursor | null {
+  if (!token) return null;
+
+  try {
+    const parsed: unknown = JSON.parse(Buffer.from(token, "base64url").toString("utf8"));
+
+    if (
+      typeof parsed === "object" &&
+      parsed !== null &&
+      typeof (parsed as Cursor).ts === "string" &&
+      typeof (parsed as Cursor).id === "string" &&
+      !Number.isNaN(Date.parse((parsed as Cursor).ts))
+    ) {
+      return parsed as Cursor;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Slice a page fetched with `limit + 1` rows.
+ *
+ * Fetching one extra row is how "is there more?" is answered without a second
+ * COUNT query — if the extra row came back, there is at least one more page.
+ */
+export function sliceCursorPage<T extends { id: string }>(
+  rows: T[],
+  limit: number,
+  timestampOf: (row: T) => Date,
+): { data: T[]; hasMore: boolean; nextCursor: string | null } {
+  const hasMore = rows.length > limit;
+  const data = hasMore ? rows.slice(0, limit) : rows;
+  const last = data[data.length - 1];
+
+  return {
+    data,
+    hasMore,
+    nextCursor: hasMore && last ? encodeCursor(last.id, timestampOf(last)) : null,
   };
 }
