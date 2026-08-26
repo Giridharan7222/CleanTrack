@@ -3,6 +3,9 @@ import {
   DEFAULT_PAGE,
   MAX_LIMIT,
   buildPaginationMeta,
+  decodeCursor,
+  encodeCursor,
+  sliceCursorPage,
   toOffset,
 } from "../../src/utils/pagination";
 import { paginationQuery } from "../../src/validation/common.schema";
@@ -111,5 +114,99 @@ describe("buildPaginationMeta", () => {
       total: 15,
       totalPages: 2,
     });
+  });
+});
+
+describe("cursors", () => {
+  const ID = "0f8e7d6c-5b4a-4392-8180-0a1b2c3d4e5f";
+  const TS = new Date("2026-08-20T09:30:00.000Z");
+
+  it("round-trips a position", () => {
+    expect(decodeCursor(encodeCursor(ID, TS))).toEqual({
+      id: ID,
+      ts: "2026-08-20T09:30:00.000Z",
+    });
+  });
+
+  it("is opaque, so clients cannot start constructing them", () => {
+    const token = encodeCursor(ID, TS);
+
+    // Not the raw values — a client that can read a cursor starts building
+    // them, and the sort key becomes part of the public contract.
+    expect(token).not.toContain(ID);
+    expect(token).not.toContain("2026-08-20");
+  });
+
+  it("is URL-safe, since it travels in a query string", () => {
+    expect(encodeCursor(ID, TS)).toMatch(/^[A-Za-z0-9_-]+$/);
+  });
+
+  /**
+   * A malformed cursor is almost always a stale link or a truncated URL. The
+   * useful response is the first page, not an error the user cannot act on.
+   */
+  it("returns null for anything unusable rather than throwing", () => {
+    expect(decodeCursor(undefined)).toBeNull();
+    expect(decodeCursor("")).toBeNull();
+    expect(decodeCursor("not-base64!!")).toBeNull();
+    expect(decodeCursor(Buffer.from("not json").toString("base64url"))).toBeNull();
+    // Well-formed base64 JSON, but not a cursor.
+    expect(decodeCursor(Buffer.from('{"foo":1}').toString("base64url"))).toBeNull();
+    // Right shape, unparseable timestamp.
+    expect(
+      decodeCursor(Buffer.from(`{"id":"${ID}","ts":"never"}`).toString("base64url")),
+    ).toBeNull();
+  });
+});
+
+describe("sliceCursorPage", () => {
+  const row = (id: string, ts: string) => ({ id, changedAt: new Date(ts) });
+  const at = (r: { changedAt: Date }) => r.changedAt;
+
+  /**
+   * The caller fetches `limit + 1` rows. The extra row is how "is there more?"
+   * is answered without a second COUNT query — and it must not be returned.
+   */
+  it("drops the probe row and reports more when it came back", () => {
+    const rows = [
+      row("a", "2026-08-20T10:00:00Z"),
+      row("b", "2026-08-20T09:00:00Z"),
+      row("c", "2026-08-20T08:00:00Z"),
+    ];
+
+    const page = sliceCursorPage(rows, 2, at);
+
+    expect(page.data.map((r) => r.id)).toEqual(["a", "b"]);
+    expect(page.hasMore).toBe(true);
+    // The cursor points at the last *returned* row, not the probe.
+    expect(decodeCursor(page.nextCursor!)).toEqual({
+      id: "b",
+      ts: "2026-08-20T09:00:00.000Z",
+    });
+  });
+
+  it("reports no more when the page is not full", () => {
+    const page = sliceCursorPage([row("a", "2026-08-20T10:00:00Z")], 2, at);
+
+    expect(page.data).toHaveLength(1);
+    expect(page.hasMore).toBe(false);
+    expect(page.nextCursor).toBeNull();
+  });
+
+  it("handles an exactly-full page with nothing after it", () => {
+    const rows = [row("a", "2026-08-20T10:00:00Z"), row("b", "2026-08-20T09:00:00Z")];
+
+    const page = sliceCursorPage(rows, 2, at);
+
+    expect(page.data).toHaveLength(2);
+    expect(page.hasMore).toBe(false);
+  });
+
+  it("handles an empty result", () => {
+    const page = sliceCursorPage([], 10, at);
+
+    expect(page.data).toEqual([]);
+    expect(page.hasMore).toBe(false);
+    expect(page.nextCursor).toBeNull();
   });
 });

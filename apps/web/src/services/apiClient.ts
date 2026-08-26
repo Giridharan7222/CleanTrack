@@ -11,7 +11,7 @@
  * dependency to save a dozen lines is not a trade worth making.
  */
 
-import type { Paginated } from "@/types/api";
+import type { CursorPage, Paginated } from "@/types/api";
 
 const API_PREFIX = "/api";
 
@@ -111,8 +111,8 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   return payload.data;
 }
 
-/** Paginated reads keep the envelope, since the caller needs the metadata. */
-async function requestPage<T>(path: string, options: RequestOptions = {}): Promise<Paginated<T>> {
+/** Shared by the paginated and cursor readers: fetch and return the whole body. */
+async function requestEnvelope<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { params, signal } = options;
 
   let response: Response;
@@ -132,7 +132,20 @@ async function requestPage<T>(path: string, options: RequestOptions = {}): Promi
     throw await toApiError(response);
   }
 
-  return (await response.json()) as Paginated<T>;
+  return (await response.json()) as T;
+}
+
+/** Paginated reads keep the envelope, since the caller needs the metadata. */
+async function requestPage<T>(path: string, options: RequestOptions = {}): Promise<Paginated<T>> {
+  return requestEnvelope<Paginated<T>>(path, options);
+}
+
+/** Keyset reads keep their envelope too — the caller needs the next cursor. */
+async function requestCursorPage<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<CursorPage<T>> {
+  return requestEnvelope<CursorPage<T>>(path, options);
 }
 
 export const api = {
@@ -141,6 +154,9 @@ export const api = {
 
   getPage: <T>(path: string, options?: Omit<RequestOptions, "method" | "body">) =>
     requestPage<T>(path, options),
+
+  getCursorPage: <T>(path: string, options?: Omit<RequestOptions, "method" | "body">) =>
+    requestCursorPage<T>(path, options),
 
   post: <T>(path: string, body: unknown) => request<T>(path, { method: "POST", body }),
 

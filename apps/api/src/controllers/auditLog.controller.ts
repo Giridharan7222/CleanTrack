@@ -1,12 +1,12 @@
 import type { Request, Response } from "express";
 import * as auditLogService from "../services/auditLog.service";
-import { sendPaginated } from "../utils/sendResponse";
-import type { PageParams } from "../utils/pagination";
+import { sendCursorPage } from "../utils/sendResponse";
+import type { AuditHistoryQuery } from "../validation/cleaningRecord.schema";
 
 export async function listForRecord(req: Request, res: Response): Promise<void> {
-  const { page, limit } = req.query as unknown as PageParams;
+  const { cursor, limit } = req.query as unknown as AuditHistoryQuery;
 
-  const result = await auditLogService.listForRecord(req.params.id as string, { page, limit });
+  const result = await auditLogService.listForRecord(req.params.id as string, { cursor, limit });
 
-  sendPaginated(res, result.data, result.pagination);
+  sendCursorPage(res, result.data, result.cursor);
 }

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryClient";
 import {
   createCleaningRecord,
@@ -18,10 +18,27 @@ export function useCleaningRecords(equipmentId: string, params: CleaningRecordLi
   });
 }
 
+/** How many audit entries to fetch per request. */
+const AUDIT_PAGE_SIZE = 10;
+
+/**
+ * Audit history, fetched a cursor page at a time.
+ *
+ * `useInfiniteQuery` rather than `useQuery` because the endpoint is
+ * keyset-paginated: each response carries the cursor for the next one, which is
+ * exactly the shape `getNextPageParam` expects. Pages accumulate, so "load
+ * more" appends rather than replacing — which is what you want for a history
+ * you are reading downwards through.
+ */
 export function useAuditHistory(recordId: string | null) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: queryKeys.audit.forRecord(recordId ?? ""),
-    queryFn: ({ signal }) => getAuditHistory(recordId!, { page: 1 }, signal),
+    queryFn: ({ pageParam, signal }) =>
+      getAuditHistory(recordId!, { cursor: pageParam, limit: AUDIT_PAGE_SIZE }, signal),
+    initialPageParam: null as string | null,
+    // Returning undefined is how TanStack Query is told there is no next page,
+    // which is what drives `hasNextPage`.
+    getNextPageParam: (last) => last.cursor.nextCursor ?? undefined,
     enabled: Boolean(recordId),
   });
 }

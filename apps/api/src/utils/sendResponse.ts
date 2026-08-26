@@ -1,5 +1,5 @@
 import type { Response } from "express";
-import type { PaginationMeta } from "../types/api";
+import type { CursorMeta, PaginationMeta } from "../types/api";
 
 /**
  * The two success envelopes, in one place so no controller hand-rolls a
@@ -20,4 +20,9 @@ export function sendNoContent(res: Response): void {
 
 export function sendPaginated<T>(res: Response, data: T[], pagination: PaginationMeta): void {
   res.status(200).json({ data, pagination });
+}
+
+/** A keyset page. `cursor` rather than `pagination`, since there are no pages. */
+export function sendCursorPage<T>(res: Response, data: T[], cursor: CursorMeta): void {
+  res.status(200).json({ data, cursor });
 }

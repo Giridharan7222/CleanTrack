@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CLEANING_STATUSES } from "../types/domain";
 import { paginationQuery, requiredText, uuidParam } from "./common.schema";
+import { DEFAULT_LIMIT, MAX_LIMIT } from "../utils/pagination";
 
 const cleaningStatus = z.enum(CLEANING_STATUSES, {
   message: `Status must be one of: ${CLEANING_STATUSES.join(", ")}`,
@@ -76,11 +77,26 @@ export const cleaningRecordIdSchema = z.object({
   params: z.object({ id: uuidParam }),
 });
 
+/**
+ * The audit history is keyset-paginated, so its query is a cursor and a limit —
+ * there is no `page`. A malformed cursor is not rejected: `decodeCursor`
+ * returns null for one and the caller gets the first page, because a stale link
+ * or a truncated URL is the likely cause and an error is not actionable.
+ */
 export const auditHistorySchema = z.object({
   params: z.object({ id: uuidParam }),
-  query: paginationQuery,
+  query: z.object({
+    cursor: z.string().max(512).optional(),
+    limit: z.coerce
+      .number({ message: "Limit must be a number" })
+      .int("Limit must be a whole number")
+      .min(1, "Limit must be 1 or greater")
+      .max(MAX_LIMIT, `Limit must be ${MAX_LIMIT} or less`)
+      .default(DEFAULT_LIMIT),
+  }),
 });
 
 export type CreateCleaningRecordBody = z.infer<typeof createCleaningRecordSchema>["body"];
 export type UpdateCleaningRecordBody = z.infer<typeof updateCleaningRecordSchema>["body"];
 export type ListCleaningRecordsQuery = z.infer<typeof listCleaningRecordsSchema>["query"];
+export type AuditHistoryQuery = z.infer<typeof auditHistorySchema>["query"];

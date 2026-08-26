@@ -1,8 +1,8 @@
 import type { AuditLog } from "../models";
 import * as auditLogRepository from "../repositories/auditLog.repository";
 import * as cleaningRecordService from "./cleaningRecord.service";
-import { buildPaginationMeta, type PageParams } from "../utils/pagination";
-import type { PaginationMeta } from "../types/api";
+import { decodeCursor } from "../utils/pagination";
+import type { CursorMeta } from "../types/api";
 import type { AuditAction } from "../types/domain";
 import type { AuditChanges } from "../utils/auditDiff";
 
@@ -31,22 +31,30 @@ export function toView(log: AuditLog): AuditLogView {
 /**
  * Audit history for one cleaning record, newest first.
  *
- * Paginated like every other list — a record edited over months of production
- * runs accumulates history without bound, and the panel that renders it should
- * not have to load all of it to show the most recent change.
+ * Keyset-paginated rather than offset. An audit trail is append-only and read
+ * newest-first by scrolling, so it never needs "page 4 of 12" — which is the
+ * only thing offset gives you and keyset does not. In exchange, fetching the
+ * hundredth page costs the same as the first: the database seeks straight to
+ * the cursor instead of counting past everything before it.
+ *
+ * The record is looked up first so an unknown id is a 404 rather than an empty
+ * page — "no history" is impossible for a record that exists, since creation
+ * always writes an entry.
  */
 export async function listForRecord(
   cleaningRecordId: string,
-  page: PageParams,
-): Promise<{ data: AuditLogView[]; pagination: PaginationMeta }> {
-  // Distinguishes "no history" from "no such record" — the former is impossible
-  // for a record that exists, since creation always writes an entry.
+  query: { cursor?: string; limit: number },
+): Promise<{ data: AuditLogView[]; cursor: CursorMeta }> {
   await cleaningRecordService.getOrThrow(cleaningRecordId);
 
-  const { rows, count } = await auditLogRepository.findByRecordPaginated(cleaningRecordId, page);
+  const { data, hasMore, nextCursor } = await auditLogRepository.findByRecordKeyset(
+    cleaningRecordId,
+    decodeCursor(query.cursor),
+    query.limit,
+  );
 
   return {
-    data: rows.map(toView),
-    pagination: buildPaginationMeta(page, count),
+    data: data.map(toView),
+    cursor: { limit: query.limit, hasMore, nextCursor },
   };
 }
