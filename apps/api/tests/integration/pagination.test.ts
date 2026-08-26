@@ -213,9 +213,9 @@ describe("GET /api/equipment/:equipmentId/cleaning-records — pagination", () =
 
       expect(response.body.data).toHaveLength(6);
       expect(response.body.pagination.total).toBe(6);
-      expect(
-        response.body.data.every((r: { status: string }) => r.status === "VERIFIED"),
-      ).toBe(true);
+      expect(response.body.data.every((r: { status: string }) => r.status === "VERIFIED")).toBe(
+        true,
+      );
     });
 
     it("paginates within the filtered set, not the whole table", async () => {

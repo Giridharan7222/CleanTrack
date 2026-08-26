@@ -127,8 +127,7 @@ export function AuditDrawer({
 
             {query.data && query.data.pagination.totalPages > 1 && (
               <p className="mt-4 text-xs text-ink-faint">
-                Showing the {entries.length} most recent entries of{" "}
-                {query.data.pagination.total}.
+                Showing the {entries.length} most recent entries of {query.data.pagination.total}.
               </p>
             )}
           </section>

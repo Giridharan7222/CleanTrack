@@ -60,8 +60,10 @@ export function orderChangeEntries<T>(changes: Record<string, T>): Array<[string
     const indexB = FIELD_ORDER.indexOf(b);
     // Unknown fields (added later, not yet listed here) sort to the end rather
     // than silently jumping to the front.
-    return (indexA === -1 ? Number.MAX_SAFE_INTEGER : indexA) -
-      (indexB === -1 ? Number.MAX_SAFE_INTEGER : indexB);
+    return (
+      (indexA === -1 ? Number.MAX_SAFE_INTEGER : indexA) -
+      (indexB === -1 ? Number.MAX_SAFE_INTEGER : indexB)
+    );
   });
 }
 

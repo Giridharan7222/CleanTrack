@@ -76,7 +76,10 @@ export function ErrorState({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col items-center gap-2 py-4 text-center", className)} role="alert">
+    <div
+      className={cn("flex flex-col items-center gap-2 py-4 text-center", className)}
+      role="alert"
+    >
       <div className="mb-1 flex size-9 items-center justify-center rounded-full bg-danger-soft text-danger">
         <svg viewBox="0 0 20 20" className="size-4.5" fill="none" aria-hidden="true">
           <path

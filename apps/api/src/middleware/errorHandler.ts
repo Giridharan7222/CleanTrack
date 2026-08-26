@@ -71,9 +71,9 @@ function translateSequelizeError(error: BaseError): ErrorResponse | null {
 }
 
 export const notFoundHandler: RequestHandler = (req: Request, res: Response) => {
-  res.status(HTTP_STATUS.NOT_FOUND).json(
-    buildError(ErrorCode.NOT_FOUND, `Route ${req.method} ${req.originalUrl} not found`),
-  );
+  res
+    .status(HTTP_STATUS.NOT_FOUND)
+    .json(buildError(ErrorCode.NOT_FOUND, `Route ${req.method} ${req.originalUrl} not found`));
 };
 
 export const errorHandler: ErrorRequestHandler = (error, req, res, next) => {

@@ -11,7 +11,11 @@ import {
 
 const router = Router();
 
-router.get("/:id", validate(cleaningRecordIdSchema), asyncHandler(cleaningRecordController.getById));
+router.get(
+  "/:id",
+  validate(cleaningRecordIdSchema),
+  asyncHandler(cleaningRecordController.getById),
+);
 router.put(
   "/:id",
   validate(updateCleaningRecordSchema),

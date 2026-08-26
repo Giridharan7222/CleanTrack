@@ -1,13 +1,5 @@
 import type { Optional } from "sequelize";
-import {
-  Table,
-  Column,
-  Model,
-  DataType,
-  PrimaryKey,
-  Default,
-  HasMany,
-} from "sequelize-typescript";
+import { Table, Column, Model, DataType, PrimaryKey, Default, HasMany } from "sequelize-typescript";
 import CleaningRecord from "./cleaningRecord";
 import { EQUIPMENT_STATUSES, type EquipmentStatus } from "../types/domain";
 

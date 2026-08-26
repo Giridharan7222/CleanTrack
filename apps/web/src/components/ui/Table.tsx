@@ -12,12 +12,7 @@ import { cn } from "@/lib/cn";
 
 export function TableWrap({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div
-      className={cn(
-        "overflow-hidden rounded-lg border border-subtle bg-surface",
-        className,
-      )}
-    >
+    <div className={cn("overflow-hidden rounded-lg border border-subtle bg-surface", className)}>
       <div className="overflow-x-auto">{children}</div>
     </div>
   );

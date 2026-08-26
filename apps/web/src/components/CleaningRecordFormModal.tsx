@@ -59,7 +59,9 @@ export function CleaningRecordFormModal({
   record?: CleaningRecord;
 }) {
   const toast = useToast();
-  const { currentUser } = useCurrentUser();
+  // Only the name is used, and depending on the whole user object would make
+  // this component re-run its reset effect on any identity change of that object.
+  const currentUserName = useCurrentUser().currentUser?.name ?? "";
   const createMutation = useCreateCleaningRecord(equipmentId);
   const updateMutation = useUpdateCleaningRecord(equipmentId);
 
@@ -98,14 +100,14 @@ export function CleaningRecordFormModal({
             // Defaulting to the acting user and "now" covers the common case —
             // logging a cleaning you just performed — without preventing either
             // from being changed.
-            cleanedBy: currentUser?.name ?? "",
+            cleanedBy: currentUserName,
             cleanedAt: toDateTimeLocal(new Date()),
             method: "",
             notes: "",
             status: "PENDING",
           },
     );
-  }, [open, record, currentUser, reset]);
+  }, [open, record, currentUserName, reset]);
 
   const onSubmit = handleSubmit(async (values) => {
     const full = {
@@ -235,7 +237,11 @@ export function CleaningRecordFormModal({
           </Field>
         </div>
 
-        <Field label="Notes" hint="Optional — observations, deviations, follow-up actions." error={errors.notes?.message}>
+        <Field
+          label="Notes"
+          hint="Optional — observations, deviations, follow-up actions."
+          error={errors.notes?.message}
+        >
           {(ids) => (
             <TextArea
               ids={ids}

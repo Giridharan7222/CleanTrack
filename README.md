@@ -45,17 +45,17 @@ The audit trail is the point of the product, so it is the part the design bends 
 - A complete field-level audit trail, written transactionally on create and update.
 - An audit history endpoint, and a UI panel that renders it as a readable timeline.
 - Server-side validation with structured, per-field error responses.
-- A "current user" abstraction that makes the audit trail's *who* real (see [Known limitations](#known-limitations)).
+- A "current user" abstraction that makes the audit trail's _who_ real (see [Known limitations](#known-limitations)).
 
 ## Tech stack
 
-| Layer | Choice |
-|---|---|
-| Database | PostgreSQL 16, Flyway migrations |
-| API | Node 20, TypeScript 5.9, Express 5, Sequelize 6 (`sequelize-typescript`), Zod 4 |
-| Web | React 19, TypeScript, Vite 8, React Router 7, TanStack Query 5, React Hook Form + Zod, Tailwind CSS 4 |
-| Tests | Jest + Supertest (API), Vitest + Testing Library (web) |
-| Tooling | npm workspaces, ESLint 10, Prettier 3, Docker Compose |
+| Layer    | Choice                                                                                                |
+| -------- | ----------------------------------------------------------------------------------------------------- |
+| Database | PostgreSQL 16, Flyway migrations                                                                      |
+| API      | Node 20, TypeScript 5.9, Express 5, Sequelize 6 (`sequelize-typescript`), Zod 4                       |
+| Web      | React 19, TypeScript, Vite 8, React Router 7, TanStack Query 5, React Hook Form + Zod, Tailwind CSS 4 |
+| Tests    | Jest + Supertest (API), Vitest + Testing Library (web)                                                |
+| Tooling  | npm workspaces, ESLint 10, Prettier 3, Docker Compose                                                 |
 
 ## Architecture
 
@@ -136,21 +136,21 @@ The seed leaves `MIX-001` with 26 cleaning records (more than one page) and a fe
 
 All configuration lives in a single `.env` at the repo root, shared by both apps. Copy `.env.example` and adjust only if a default clashes with something already running.
 
-| Variable | Default | Purpose |
-|---|---|---|
-| `POSTGRES_HOST` | `localhost` | Database host |
-| `POSTGRES_PORT` | `5434` | Host port. Deliberately not 5432, so a locally installed Postgres is untouched |
-| `POSTGRES_DB` | `cleantrack` | Database name |
-| `POSTGRES_USER` / `POSTGRES_PASSWORD` | `postgres` / `password` | Credentials (development only) |
-| `DATABASE_URL` | *(unset)* | A full connection string; takes precedence over the parts above |
-| `DATABASE_SSL` | `false` | Require SSL |
-| `DATABASE_LOGGING` | `false` | Log every generated SQL statement |
-| `DATABASE_POOL_MAX` / `_MIN` | `10` / `0` | Connection pool bounds |
-| `NODE_ENV` | `development` | Environment |
-| `PORT` | `4000` | API port |
-| `WEB_ORIGIN` | `http://localhost:5173` | The only origin CORS allows |
-| `TEST_DATABASE_NAME` | `cleantrack_test` | Integration-test database. **Must end in `_test`** |
-| `VITE_API_BASE_URL` | `http://localhost:4000` | Proxy target for the dev server |
+| Variable                              | Default                 | Purpose                                                                        |
+| ------------------------------------- | ----------------------- | ------------------------------------------------------------------------------ |
+| `POSTGRES_HOST`                       | `localhost`             | Database host                                                                  |
+| `POSTGRES_PORT`                       | `5434`                  | Host port. Deliberately not 5432, so a locally installed Postgres is untouched |
+| `POSTGRES_DB`                         | `cleantrack`            | Database name                                                                  |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` | `postgres` / `password` | Credentials (development only)                                                 |
+| `DATABASE_URL`                        | _(unset)_               | A full connection string; takes precedence over the parts above                |
+| `DATABASE_SSL`                        | `false`                 | Require SSL                                                                    |
+| `DATABASE_LOGGING`                    | `false`                 | Log every generated SQL statement                                              |
+| `DATABASE_POOL_MAX` / `_MIN`          | `10` / `0`              | Connection pool bounds                                                         |
+| `NODE_ENV`                            | `development`           | Environment                                                                    |
+| `PORT`                                | `4000`                  | API port                                                                       |
+| `WEB_ORIGIN`                          | `http://localhost:5173` | The only origin CORS allows                                                    |
+| `TEST_DATABASE_NAME`                  | `cleantrack_test`       | Integration-test database. **Must end in `_test`**                             |
+| `VITE_API_BASE_URL`                   | `http://localhost:4000` | Proxy target for the dev server                                                |
 
 `.env` is gitignored; `.env.example` is the committed template.
 
@@ -168,12 +168,12 @@ npm run db:reset     # tear down including the volume, then migrate + seed
 
 Migrations applied so far:
 
-| Version | Purpose |
-|---|---|
-| `V1001` | `equipment_status` enum, `equipment` table |
-| `V1002` | `cleaning_status` enum, `cleaning_records` table |
-| `V1003` | `audit_action` enum, `audit_logs` table with JSONB `changes` |
-| `V1004` | Indexes |
+| Version | Purpose                                                           |
+| ------- | ----------------------------------------------------------------- |
+| `V1001` | `equipment_status` enum, `equipment` table                        |
+| `V1002` | `cleaning_status` enum, `cleaning_records` table                  |
+| `V1003` | `audit_action` enum, `audit_logs` table with JSONB `changes`      |
+| `V1004` | Indexes                                                           |
 | `V1005` | Re-index the cleaning log on `cleaned_at` instead of `created_at` |
 
 `flyway clean` is disabled in `db/run-migrations.sh`. In a system whose purpose is an immutable audit trail, a command that drops every table should not be reachable.
@@ -208,6 +208,23 @@ npm run format      # Prettier
 
 The API exposes `GET /health` (process is up) and `GET /ready` (database is reachable).
 
+### Everything in containers
+
+If you would rather not install Node at all, the root `docker-compose.yml` runs the whole stack:
+
+```bash
+docker compose up --build          # postgres → migrations → api → nginx + web
+docker compose run --rm seed       # optional demo data
+```
+
+Open **http://localhost:8080**. nginx serves the built front-end and proxies `/api` to the API container, so the browser talks to a single origin.
+
+Startup is ordered by health, not by guesswork: the API waits for the migrator to _complete successfully_, and the web container waits for the API's `/ready`. The app can never come up against an unmigrated database.
+
+Seeding is a separate `run` rather than part of `up` because it truncates the tables — that should never happen implicitly on a restart.
+
+For day-to-day development prefer `npm run db:up && npm run dev`, which gives hot reload on both sides.
+
 ## Running the tests
 
 ```bash
@@ -215,11 +232,11 @@ npm test            # unit tests — no database needed
 npm run test:int    # integration tests — needs Docker + `npm run db:up`
 ```
 
-| Suite | Count | What it covers |
-|---|---|---|
-| `apps/api/tests/unit` | 33 | The audit diff engine and pagination arithmetic. Pure functions, milliseconds, no infrastructure. |
-| `apps/api/tests/integration` | 51 | Real Postgres via Supertest: audit behaviour, transaction rollback, pagination boundaries, validation and error codes. |
-| `apps/web/src` | 16 | The audit timeline's rendering rules and the pagination control. |
+| Suite                        | Count | What it covers                                                                                                                                           |
+| ---------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api/tests/unit`        | 33    | The audit diff engine and pagination arithmetic. Pure functions, milliseconds, no infrastructure.                                                        |
+| `apps/api/tests/integration` | 51    | Real Postgres via Supertest: audit behaviour, transaction rollback, pagination boundaries, validation and error codes.                                   |
+| `apps/web/src`               | 23    | The audit timeline's rendering rules, the pagination control, and — most importantly — that the edit form submits only fields the user actually changed. |
 
 The integration suite creates a separate `cleantrack_test` database and applies the same Flyway migrations to it, so it tests the real schema rather than one an ORM invented. It refuses to run against any database whose name does not end in `_test`.
 
@@ -240,48 +257,48 @@ Base path `/api`. Responses use three shapes and nothing else:
 
 ### Equipment
 
-| Method | Path | Notes |
-|---|---|---|
-| `GET` | `/api/equipment` | `?page&limit&status&search`. Each row includes `cleaningRecordCount`. |
-| `POST` | `/api/equipment` | `{ name, code, status? }`. `code` is uppercased; duplicates are `409`. |
-| `GET` | `/api/equipment/:id` | |
-| `PUT` | `/api/equipment/:id` | Partial. At least one field required. |
-| `DELETE` | `/api/equipment/:id` | `204`, or `409` if it has cleaning records — see below. |
+| Method   | Path                 | Notes                                                                  |
+| -------- | -------------------- | ---------------------------------------------------------------------- |
+| `GET`    | `/api/equipment`     | `?page&limit&status&search`. Each row includes `cleaningRecordCount`.  |
+| `POST`   | `/api/equipment`     | `{ name, code, status? }`. `code` is uppercased; duplicates are `409`. |
+| `GET`    | `/api/equipment/:id` |                                                                        |
+| `PUT`    | `/api/equipment/:id` | Partial. At least one field required.                                  |
+| `DELETE` | `/api/equipment/:id` | `204`, or `409` if it has cleaning records — see below.                |
 
 ### Cleaning records
 
-| Method | Path | Notes |
-|---|---|---|
-| `GET` | `/api/equipment/:equipmentId/cleaning-records` | `?page&limit&status`. Ordered by `cleanedAt` descending. |
+| Method | Path                                           | Notes                                                                                |
+| ------ | ---------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `GET`  | `/api/equipment/:equipmentId/cleaning-records` | `?page&limit&status`. Ordered by `cleanedAt` descending.                             |
 | `POST` | `/api/equipment/:equipmentId/cleaning-records` | `{ cleanedBy, cleanedAt, method, notes?, status? }`. Writes a `CREATED` audit entry. |
-| `GET` | `/api/cleaning-records/:id` | |
-| `PUT` | `/api/cleaning-records/:id` | Partial. Writes an `UPDATED` audit entry — only if something actually changed. |
+| `GET`  | `/api/cleaning-records/:id`                    |                                                                                      |
+| `PUT`  | `/api/cleaning-records/:id`                    | Partial. Writes an `UPDATED` audit entry — only if something actually changed.       |
 
 ### Audit
 
-| Method | Path | Notes |
-|---|---|---|
-| `GET` | `/api/cleaning-records/:id/audit` | `?page&limit`. Newest first. |
+| Method | Path                              | Notes                        |
+| ------ | --------------------------------- | ---------------------------- |
+| `GET`  | `/api/cleaning-records/:id/audit` | `?page&limit`. Newest first. |
 
 ### Users
 
-| Method | Path | Notes |
-|---|---|---|
-| `GET` | `/api/users` | The fixed roster backing the UI's user switcher. |
-| `GET` | `/api/users/me` | Who the API considers the caller to be. |
+| Method | Path            | Notes                                            |
+| ------ | --------------- | ------------------------------------------------ |
+| `GET`  | `/api/users`    | The fixed roster backing the UI's user switcher. |
+| `GET`  | `/api/users/me` | Who the API considers the caller to be.          |
 
 Send `x-user-id: user-1 | user-2 | user-3` to act as a given user. That value becomes the audit trail's `changedBy`.
 
 ### Status codes
 
-| Code | Meaning |
-|---|---|
-| `200` / `201` / `204` | Success |
-| `400` | Malformed request (e.g. invalid JSON) |
-| `404` | Resource or route not found |
-| `409` | Duplicate equipment code, or deleting equipment that has records |
-| `422` | Validation failure — always with a `fields` map |
-| `500` | Unexpected. Never includes a stack trace or SQL. |
+| Code                  | Meaning                                                          |
+| --------------------- | ---------------------------------------------------------------- |
+| `200` / `201` / `204` | Success                                                          |
+| `400`                 | Malformed request (e.g. invalid JSON)                            |
+| `404`                 | Resource or route not found                                      |
+| `409`                 | Duplicate equipment code, or deleting equipment that has records |
+| `422`                 | Validation failure — always with a `fields` map                  |
+| `500`                 | Unexpected. Never includes a stack trace or SQL.                 |
 
 ### Try it
 
@@ -308,7 +325,7 @@ Every create and every update of a cleaning record writes an entry to `audit_log
 
 ```json
 {
-  "method": { "old": "CIP",     "new": "Manual Scrub" },
+  "method": { "old": "CIP", "new": "Manual Scrub" },
   "status": { "old": "PENDING", "new": "VERIFIED" }
 }
 ```
@@ -318,8 +335,8 @@ A creation is recorded as `null → value` for every tracked field, so the UI re
 ```json
 {
   "cleanedBy": { "old": null, "new": "John Mathew" },
-  "method":    { "old": null, "new": "CIP" },
-  "status":    { "old": null, "new": "PENDING" }
+  "method": { "old": null, "new": "CIP" },
+  "status": { "old": null, "new": "PENDING" }
 }
 ```
 

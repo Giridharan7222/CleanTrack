@@ -36,10 +36,7 @@ export function toOffset({ page, limit }: PageParams): number {
  * `totalPages` is 0 when there are no rows at all — an empty collection has no
  * pages. Reporting 1 would make a client believe there is a page to fetch.
  */
-export function buildPaginationMeta(
-  { page, limit }: PageParams,
-  total: number,
-): PaginationMeta {
+export function buildPaginationMeta({ page, limit }: PageParams, total: number): PaginationMeta {
   return {
     page,
     limit,

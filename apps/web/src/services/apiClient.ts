@@ -24,12 +24,7 @@ export class ApiError extends Error {
   /** Field path → message, present on validation failures. */
   readonly fields?: Record<string, string>;
 
-  constructor(
-    status: number,
-    code: string,
-    message: string,
-    fields?: Record<string, string>,
-  ) {
+  constructor(status: number, code: string, message: string, fields?: Record<string, string>) {
     super(message);
     this.name = "ApiError";
     this.status = status;

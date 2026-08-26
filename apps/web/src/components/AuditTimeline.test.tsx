@@ -34,9 +34,7 @@ describe("AuditTimeline", () => {
   it("renders field keys as human labels, not camelCase", () => {
     render(
       <AuditTimeline
-        entries={[
-          entry({ changes: { cleanedBy: { old: "John Mathew", new: "David Chen" } } }),
-        ]}
+        entries={[entry({ changes: { cleanedBy: { old: "John Mathew", new: "David Chen" } } })]}
       />,
     );
 
@@ -93,10 +91,7 @@ describe("AuditTimeline", () => {
 
     expect(container.textContent).not.toContain("2026-08-26T11:30:00.000Z");
     // The machine-readable value stays available on the <time> element.
-    expect(container.querySelector("time")).toHaveAttribute(
-      "dateTime",
-      "2026-08-26T11:30:00.000Z",
-    );
+    expect(container.querySelector("time")).toHaveAttribute("dateTime", "2026-08-26T11:30:00.000Z");
   });
 
   it("never renders the raw changes JSON", () => {

@@ -1,6 +1,6 @@
 # NOTES
 
-Decisions, trade-offs, and what I left out. Written to be honest rather than flattering — the assignment asks for judgement, and judgement is mostly about what you decide *not* to do.
+Decisions, trade-offs, and what I left out. Written to be honest rather than flattering — the assignment asks for judgement, and judgement is mostly about what you decide _not_ to do.
 
 ---
 
@@ -23,7 +23,7 @@ The schema is the most durable artefact in a compliance system, so I wanted it t
 Concretely this bought:
 
 - `ON DELETE RESTRICT`, `CHECK (changes <> '{}'::jsonb)`, and partial-order indexes with `DESC` and a tiebreaker column, all expressed directly.
-- The integration tests apply the *same* migrations as development, so they test the real schema rather than one `sequelize.sync()` invented. A column default or constraint that only exists in production is a class of bug this removes entirely.
+- The integration tests apply the _same_ migrations as development, so they test the real schema rather than one `sequelize.sync()` invented. A column default or constraint that only exists in production is a class of bug this removes entirely.
 - `V1005` demonstrates the workflow honestly: I got the sort order wrong, and fixing it is an additive migration rather than an edit to an already-applied file.
 
 The cost is no automatic drift detection between models and schema. A mismatch surfaces as a runtime error rather than a compile error. For a schema this size the trade is clearly worth it; on a large team I would add a CI check comparing the two.
@@ -48,7 +48,7 @@ The cost is that field names live in data rather than in the schema, so a rename
 
 `calculateAuditDiff(before, after)` imports no model, touches no database, and is synchronous. That is deliberate: it is the single most important behaviour in the system, and making it pure means all 33 of its rules can be verified in milliseconds with no infrastructure. Both the create and update paths call it. There is no second definition of what "changed" means.
 
-The one subtlety worth highlighting, because it is easy to get wrong: **`undefined` and `null` in the patch mean different things.** A field absent from a `PUT` body means "leave it alone"; a field explicitly `null` means "clear it". The check is on the raw value *before* normalisation, precisely because normalisation collapses the two. Conflating them either loses real edits or fabricates fake ones — and both corrupt the record.
+The one subtlety worth highlighting, because it is easy to get wrong: **`undefined` and `null` in the patch mean different things.** A field absent from a `PUT` body means "leave it alone"; a field explicitly `null` means "clear it". The check is on the raw value _before_ normalisation, precisely because normalisation collapses the two. Conflating them either loses real edits or fabricates fake ones — and both corrupt the record.
 
 ### Why a no-op update writes nothing
 
@@ -62,7 +62,7 @@ To an auditor, that is worse than no entry at all: it implies activity that neve
 
 ### Why service/repository separation
 
-With three entities this is arguably one layer more than strictly necessary, and I considered collapsing it. I kept it for one concrete reason: it is what lets every repository write *require* a `Transaction` parameter. There is no function in the data layer that can write outside a transaction, which is a structural guarantee rather than a convention someone has to remember. That is worth an extra file per entity in a system whose correctness depends on two writes never separating.
+With three entities this is arguably one layer more than strictly necessary, and I considered collapsing it. I kept it for one concrete reason: it is what lets every repository write _require_ a `Transaction` parameter. There is no function in the data layer that can write outside a transaction, which is a structural guarantee rather than a convention someone has to remember. That is worth an extra file per entity in a system whose correctness depends on two writes never separating.
 
 I did not add a separate DTO/mapper layer — `toView()` lives in the service, which is enough at this size.
 
@@ -126,13 +126,25 @@ Tailwind is the one styling dependency, with the palette defined as CSS variable
 
 ---
 
-## Two bugs worth mentioning
+## Three bugs worth mentioning
 
-Both were found by running the app rather than by reading the code, which is why the verification step mattered.
+All three were found by driving the running app, not by reading the code — which is the argument for that step existing at all. The third is the interesting one.
 
 **Sort order.** The cleaning log originally sorted by `created_at` — row insertion time. On screen that made the leading "Cleaned at" column appear unsorted, because a record entered late sat at the top regardless of when the cleaning happened. A cleaning log is a record of physical events, so it now sorts by `cleaned_at`. `V1005` replaces the two `created_at` indexes rather than keeping them alongside, since a dead index still costs write amplification on every insert.
 
 **JSONB key order.** `calculateAuditDiff` iterates a constant, so its output has a deterministic key order. Postgres does not preserve it — JSONB normalises keys by length then alphabetically, so a change set written `cleanedBy, cleanedAt, method, notes, status` comes back `notes, method, status, cleanedAt, cleanedBy`. The audit panel was rendering that storage order, which reads as arbitrary. It now re-sorts into the canonical order on display.
+
+**A phantom timestamp change.** Editing a record's _method_ produced an audit entry that also claimed `Cleaned at: 26 Aug 2026, 09:11 → 26 Aug 2026, 09:11`.
+
+Nothing in the diff engine was wrong. An HTML `datetime-local` input holds minutes, so loading a stored `09:11:39.207Z`, rendering it into the control, and submitting it back untouched yields `09:11:00.000Z`. The seconds are silently discarded. That is a genuine value change at the data layer, and the audit trail recorded it faithfully — it simply looked identical to the user, because the display format is also minute-precision.
+
+This is worth dwelling on, because it is the failure mode an audit system is most vulnerable to: not a missing entry, but a _true_ entry that misleads. Nobody reading that history could tell it apart from a real edit.
+
+The fix is at the client, which is the layer that was wrong — the form now submits only fields the user actually edited (React Hook Form's `dirtyFields`), so an untouched control sends nothing, which the API already reads as "leave it alone". That the API's `undefined`-vs-`null` distinction was designed for exactly this is why the fix is three lines rather than a redesign. The equipment form does the same, so saving an unchanged form no longer bumps `updated_at` and reports a change in the list that never happened.
+
+There is a tempting fix I deliberately did not take: making the server ignore sub-minute differences. That would have the server second-guessing the precision of data it was given, and would quietly discard real edits from any client that does hold seconds.
+
+`CleaningRecordFormModal.test.tsx` covers it, because this is precisely the kind of bug that regresses silently.
 
 ---
 

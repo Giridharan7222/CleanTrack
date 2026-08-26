@@ -72,10 +72,7 @@ export function EquipmentDetailPage() {
   return (
     <>
       <Breadcrumbs
-        items={[
-          { label: "Equipment", to: "/equipment" },
-          { label: equipment?.name ?? "Loading…" },
-        ]}
+        items={[{ label: "Equipment", to: "/equipment" }, { label: equipment?.name ?? "Loading…" }]}
       />
 
       <PageHeader

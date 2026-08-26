@@ -21,10 +21,21 @@ export interface CurrentUser {
   role: string;
 }
 
+/**
+ * The roster spans the roles that actually touch a cleaning record on a plant
+ * floor — operators perform and log the cleaning, QA verifies it, supervisors
+ * and engineers correct it. That spread is what makes the seeded audit history
+ * look like real traffic rather than one person editing their own entries.
+ *
+ * Ids are stable: `user-1` and `user-2` are referenced by the integration tests.
+ */
 export const USERS: readonly CurrentUser[] = [
   { id: "user-1", name: "John Mathew", role: "Cleaning Operator" },
   { id: "user-2", name: "David Chen", role: "QA Verifier" },
   { id: "user-3", name: "Priya Nair", role: "Production Supervisor" },
+  { id: "user-4", name: "Sarah Okafor", role: "QA Manager" },
+  { id: "user-5", name: "Rahul Deshpande", role: "Cleaning Operator" },
+  { id: "user-6", name: "Elena Rossi", role: "Validation Engineer" },
 ] as const;
 
 export const DEFAULT_USER: CurrentUser = USERS[0]!;

@@ -74,9 +74,7 @@ export function EquipmentListPage() {
       await deleteMutation.mutateAsync(equipment.id);
       toast.success(`${equipment.name} deleted`);
     } catch (error) {
-      toast.error(
-        error instanceof ApiError ? error.message : "Unable to delete this equipment.",
-      );
+      toast.error(error instanceof ApiError ? error.message : "Unable to delete this equipment.");
     }
   }
 
@@ -121,7 +119,12 @@ export function EquipmentListPage() {
             aria-hidden="true"
           >
             <circle cx="7" cy="7" r="4.5" stroke="currentColor" strokeWidth="1.5" />
-            <path d="m10.5 10.5 3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            <path
+              d="m10.5 10.5 3 3"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
           </svg>
         </div>
 
@@ -269,11 +272,7 @@ export function EquipmentListPage() {
         )}
       </TableWrap>
 
-      <EquipmentFormModal
-        open={formOpen}
-        onClose={() => setFormOpen(false)}
-        equipment={editing}
-      />
+      <EquipmentFormModal open={formOpen} onClose={() => setFormOpen(false)} equipment={editing} />
     </>
   );
 }

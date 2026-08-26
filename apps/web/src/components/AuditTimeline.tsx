@@ -80,10 +80,7 @@ function TimelineEntry({ entry, isLast }: { entry: AuditEntry; isLast: boolean }
     <li className="relative flex gap-3.5 pb-5 last:pb-0">
       {/* The connecting rail, stopping at the final entry. */}
       {!isLast && (
-        <span
-          className="absolute top-6 bottom-0 left-[7px] w-px bg-subtle"
-          aria-hidden="true"
-        />
+        <span className="absolute top-6 bottom-0 left-[7px] w-px bg-subtle" aria-hidden="true" />
       )}
 
       <span
