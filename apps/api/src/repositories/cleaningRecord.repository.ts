@@ -30,14 +30,19 @@ function buildWhere({ equipmentId, status }: CleaningRecordFilters): WhereOption
 }
 
 /**
- * One page of records for a piece of equipment, newest first.
+ * One page of records for a piece of equipment, most recently cleaned first.
  *
- * The ORDER BY is `created_at DESC, id DESC`, matching
- * idx_cleaning_records_equipment_created. `id` is the tiebreaker rather than
- * decoration: several records can share a `created_at` (the seed writes a batch
- * in one go), and without a unique tiebreaker Postgres is free to order those
+ * Sorted by `cleaned_at`, not `created_at`: the log is a record of physical
+ * events, and a cleaning entered late still belongs at the point in time it
+ * happened. Sorting by insertion order would make the table's leading column
+ * appear unsorted.
+ *
+ * `id` is the tiebreaker rather than decoration: several records can share a
+ * `cleaned_at`, and without a unique tiebreaker Postgres is free to order those
  * ties differently between the query for page 1 and the query for page 2 —
  * which is exactly how a row shows up twice, or not at all, while paging.
+ *
+ * Matches idx_cleaning_records_equipment_cleaned (and its status variant).
  */
 export async function findAllPaginated(
   filters: CleaningRecordFilters,
@@ -46,7 +51,7 @@ export async function findAllPaginated(
   return CleaningRecord.findAndCountAll({
     where: buildWhere(filters),
     order: [
-      ["created_at", "DESC"],
+      ["cleaned_at", "DESC"],
       ["id", "DESC"],
     ],
     limit: page.limit,

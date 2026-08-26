@@ -116,18 +116,39 @@ describe("GET /api/equipment/:equipmentId/cleaning-records — pagination", () =
     expect([...seen].sort()).toEqual([...created].sort());
   });
 
-  it("orders newest first", async () => {
+  /**
+   * Ordered by when the cleaning happened, not when the row was written — a
+   * cleaning logged late still belongs at its own point in time.
+   */
+  it("orders by cleanedAt, most recent first", async () => {
     const equipment = await createEquipment();
-    await seedRecords(equipment, 5);
+
+    // Inserted oldest-cleaning-first, so insertion order is the reverse of the
+    // expected result. Sorting by created_at would return these backwards.
+    const cleaningDates = [
+      "2026-08-10T09:00:00.000Z",
+      "2026-08-14T09:00:00.000Z",
+      "2026-08-12T09:00:00.000Z",
+      "2026-08-16T09:00:00.000Z",
+    ];
+    for (const cleanedAt of cleaningDates) {
+      await request(app)
+        .post(`/api/equipment/${equipment.id}/cleaning-records`)
+        .set("x-user-id", USER)
+        .send(cleaningRecordPayload({ cleanedAt }))
+        .expect(201);
+    }
 
     const response = await request(app)
       .get(`/api/equipment/${equipment.id}/cleaning-records`)
       .expect(200);
 
-    const timestamps = response.body.data.map((r: { createdAt: string }) =>
-      new Date(r.createdAt).getTime(),
-    );
-    expect(timestamps).toEqual([...timestamps].sort((a: number, b: number) => b - a));
+    expect(response.body.data.map((r: { cleanedAt: string }) => r.cleanedAt)).toEqual([
+      "2026-08-16T09:00:00.000Z",
+      "2026-08-14T09:00:00.000Z",
+      "2026-08-12T09:00:00.000Z",
+      "2026-08-10T09:00:00.000Z",
+    ]);
   });
 
   it("returns an empty page past the end without inventing pages", async () => {

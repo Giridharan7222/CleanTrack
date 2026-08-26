@@ -19,9 +19,12 @@ import type { CleaningStatus } from "../types/domain";
  * An allowlist rather than an ignore-list: the audited set is small and fixed,
  * so enumerating it means `id`, `equipmentId`, `createdAt`, `updatedAt` — and
  * anything a future caller accidentally spreads into an update payload — can
- * never leak into the audit trail. Iterating this constant also gives the
- * output a deterministic key order, so two equivalent updates produce
- * byte-identical JSONB.
+ * never leak into the audit trail.
+ *
+ * Iterating a constant also makes the function's output order deterministic,
+ * which keeps it easy to assert on in tests. Note that the stored order is not
+ * this one: JSONB normalises keys by length then alphabetically, so the web app
+ * re-sorts into this order when rendering (see web/src/lib/labels.ts).
  */
 export const AUDITED_FIELDS = ["cleanedBy", "cleanedAt", "method", "notes", "status"] as const;
 

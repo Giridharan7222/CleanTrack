@@ -114,6 +114,36 @@ describe("AuditTimeline", () => {
     expect(screen.getByText("changed to")).toBeInTheDocument();
   });
 
+  /**
+   * Postgres JSONB returns keys sorted by length then alphabetically, not in
+   * the order they were written. Without re-sorting, the panel would list
+   * "Notes, Method, Status, Cleaned at, Cleaned by" — an order with no meaning
+   * to the reader.
+   */
+  it("presents fields in a logical order regardless of the order the API returns", () => {
+    render(
+      <AuditTimeline
+        entries={[
+          entry({
+            action: "CREATED",
+            // Exactly the key order Postgres hands back.
+            changes: {
+              notes: { old: null, new: "A note" },
+              method: { old: null, new: "CIP" },
+              status: { old: null, new: "PENDING" },
+              cleanedAt: { old: null, new: "2026-08-20T09:30:00.000Z" },
+              cleanedBy: { old: null, new: "John Mathew" },
+            },
+          }),
+        ]}
+      />,
+    );
+
+    const labels = screen.getAllByRole("term").map((node) => node.textContent);
+
+    expect(labels).toEqual(["Cleaned by", "Cleaned at", "Method", "Notes", "Status"]);
+  });
+
   it("renders one entry per event, newest first as supplied", () => {
     render(
       <AuditTimeline

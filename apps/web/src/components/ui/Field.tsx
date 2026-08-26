@@ -10,8 +10,12 @@ import { cn } from "@/lib/cn";
  * accessibility from being something you remember on some screens and not others.
  */
 
+// Width is deliberately not set here. Tailwind resolves conflicting utilities by
+// their order in the generated stylesheet, not by their order in the class
+// attribute, so a `w-auto` appended by a caller would not reliably beat a
+// `w-full` baked into this constant. Each control states its own width instead.
 const CONTROL_BASE =
-  "w-full rounded-[--radius-control] border bg-surface px-2.5 text-sm text-ink " +
+  "rounded-[--radius-control] border bg-surface px-2.5 text-sm text-ink " +
   "transition-colors placeholder:text-ink-faint " +
   "disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-ink-faint";
 
@@ -79,7 +83,7 @@ export function TextInput({
       aria-invalid={ids.invalid || undefined}
       className={cn(
         CONTROL_BASE,
-        "h-9",
+        "h-9 w-full",
         ids.invalid ? CONTROL_BORDER_ERROR : CONTROL_BORDER,
         className,
       )}
@@ -100,7 +104,7 @@ export function TextArea({
       aria-invalid={ids.invalid || undefined}
       className={cn(
         CONTROL_BASE,
-        "min-h-20 resize-y py-2 leading-relaxed",
+        "w-full min-h-20 resize-y py-2 leading-relaxed",
         ids.invalid ? CONTROL_BORDER_ERROR : CONTROL_BORDER,
         className,
       )}
@@ -122,7 +126,7 @@ export function Select({
       aria-invalid={ids.invalid || undefined}
       className={cn(
         CONTROL_BASE,
-        "h-9 cursor-pointer appearance-none bg-no-repeat pr-8",
+        "h-9 w-full cursor-pointer appearance-none bg-no-repeat pr-8",
         ids.invalid ? CONTROL_BORDER_ERROR : CONTROL_BORDER,
         className,
       )}

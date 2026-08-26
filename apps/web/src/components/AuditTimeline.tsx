@@ -1,6 +1,13 @@
 import { Badge } from "./ui/Badge";
 import { formatDateTime } from "@/lib/format";
-import { actionLabel, fieldLabel, isDateField, isEnumField, statusLabel } from "@/lib/labels";
+import {
+  actionLabel,
+  fieldLabel,
+  isDateField,
+  isEnumField,
+  orderChangeEntries,
+  statusLabel,
+} from "@/lib/labels";
 import type { AuditEntry, FieldChange } from "@/types/api";
 
 /**
@@ -65,7 +72,9 @@ function ChangeRow({ field, change }: { field: string; change: FieldChange }) {
 }
 
 function TimelineEntry({ entry, isLast }: { entry: AuditEntry; isLast: boolean }) {
-  const fields = Object.entries(entry.changes);
+  // Not Object.entries: JSONB returns keys in its own storage order, not the
+  // order they were written in. See orderChangeEntries.
+  const fields = orderChangeEntries(entry.changes);
 
   return (
     <li className="relative flex gap-3.5 pb-5 last:pb-0">

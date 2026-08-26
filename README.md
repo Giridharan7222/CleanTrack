@@ -1,0 +1,390 @@
+# CleanTrack
+
+**Equipment Cleaning & Audit Management**
+
+Pharmaceutical manufacturing equipment must be cleaned between production runs, and every change to that record has to stay traceable for regulatory audit. CleanTrack is a small slice of that: an equipment cleaning log where every create and every edit writes a permanent, field-level `old → new` history of who changed what, and when.
+
+---
+
+## Contents
+
+- [Overview](#overview)
+- [Features](#features)
+- [Tech stack](#tech-stack)
+- [Architecture](#architecture)
+- [Project structure](#project-structure)
+- [Prerequisites](#prerequisites)
+- [Quick start](#quick-start)
+- [Environment variables](#environment-variables)
+- [Database setup](#database-setup)
+- [Running the app](#running-the-app)
+- [Running the tests](#running-the-tests)
+- [API reference](#api-reference)
+- [The audit trail](#the-audit-trail)
+- [Pagination](#pagination)
+- [Design decisions](#design-decisions)
+- [Known limitations](#known-limitations)
+
+---
+
+## Overview
+
+Three entities:
+
+- **Equipment** — a machine that requires cleaning. `ACTIVE` or `RETIRED`.
+- **CleaningRecord** — one logged cleaning of one machine. `PENDING` or `VERIFIED`.
+- **AuditLog** — an append-only entry recording who changed a cleaning record, when, and exactly which fields changed.
+
+The audit trail is the point of the product, so it is the part the design bends around: record writes and their audit entries share a transaction, the audited field set is a typed allowlist, and an edit that changes nothing writes nothing.
+
+## Features
+
+- Full CRUD for equipment, with search and status filtering.
+- Create, edit and list cleaning records for a piece of equipment.
+- Server-side offset pagination and status filtering on every list.
+- A complete field-level audit trail, written transactionally on create and update.
+- An audit history endpoint, and a UI panel that renders it as a readable timeline.
+- Server-side validation with structured, per-field error responses.
+- A "current user" abstraction that makes the audit trail's *who* real (see [Known limitations](#known-limitations)).
+
+## Tech stack
+
+| Layer | Choice |
+|---|---|
+| Database | PostgreSQL 16, Flyway migrations |
+| API | Node 20, TypeScript 5.9, Express 5, Sequelize 6 (`sequelize-typescript`), Zod 4 |
+| Web | React 19, TypeScript, Vite 8, React Router 7, TanStack Query 5, React Hook Form + Zod, Tailwind CSS 4 |
+| Tests | Jest + Supertest (API), Vitest + Testing Library (web) |
+| Tooling | npm workspaces, ESLint 10, Prettier 3, Docker Compose |
+
+## Architecture
+
+```
+Route → Controller → Service → Repository → Sequelize → PostgreSQL
+```
+
+Each layer has one job:
+
+- **Routes** wire paths to a validation schema and a controller.
+- **Middleware** validates the request against Zod and replaces `req.body/params/query` with the parsed values, resolves the acting user, and translates every error into one envelope.
+- **Controllers** read the (already validated) request, call a service, and send a response. No business logic.
+- **Services** hold the domain rules and own transaction boundaries — including the audit write.
+- **Repositories** contain the database access. Every write takes an explicit `Transaction`, so nothing can quietly commit outside one.
+
+The audit diff itself is a pure function with no database import, which is what makes the most important behaviour in the system testable without any infrastructure.
+
+## Project structure
+
+```
+db/                            PostgreSQL + Flyway
+  docker-compose.yml           postgres (host port 5434) + migrator
+  migrations/schema/           V1001…V1005
+
+apps/api/
+  src/
+    config/                    env, Sequelize instance, mock user roster
+    models/                    Equipment, CleaningRecord, AuditLog
+    validation/                Zod request schemas
+    middleware/                validate, currentUser, errorHandler
+    repositories/              database access
+    services/                  business rules + transactions
+    controllers/  routes/      HTTP layer
+    utils/auditDiff.ts         the audit diff engine
+    utils/pagination.ts        offset arithmetic
+    scripts/seed.ts            demo data, written through the services
+  tests/
+    unit/                      audit diff, pagination (no database)
+    integration/               audit, pagination, equipment (real Postgres)
+
+apps/web/
+  src/
+    components/ui/             button, badge, field, table, overlay, toast
+    components/                AuditTimeline, Pagination, forms, drawer
+    pages/  layouts/  router/
+    hooks/                     TanStack Query hooks
+    services/                  API client
+    lib/                       formatting, labels, query keys
+```
+
+## Prerequisites
+
+- **Node.js ≥ 20.19** (`node -v`)
+- **Docker Desktop**, running — Postgres and the Flyway migrator are both containers.
+
+Nothing else. You do not need Postgres, Flyway or a JVM installed locally.
+
+## Quick start
+
+```bash
+git clone <repo-url> && cd CleanTrack
+
+cp .env.example .env      # defaults work as-is for local development
+npm install
+
+npm run db:up             # start PostgreSQL (host port 5434)
+npm run db:migrate        # apply the Flyway schema migrations
+npm run db:seed           # load demo data with real audit history
+
+npm run dev               # API on :4000, web on :5173
+```
+
+Open **http://localhost:5173**.
+
+The seed leaves `MIX-001` with 26 cleaning records (more than one page) and a few genuine multi-user edit histories, and `GRAN-002` deliberately empty so the empty state is visible.
+
+## Environment variables
+
+All configuration lives in a single `.env` at the repo root, shared by both apps. Copy `.env.example` and adjust only if a default clashes with something already running.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `POSTGRES_HOST` | `localhost` | Database host |
+| `POSTGRES_PORT` | `5434` | Host port. Deliberately not 5432, so a locally installed Postgres is untouched |
+| `POSTGRES_DB` | `cleantrack` | Database name |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` | `postgres` / `password` | Credentials (development only) |
+| `DATABASE_URL` | *(unset)* | A full connection string; takes precedence over the parts above |
+| `DATABASE_SSL` | `false` | Require SSL |
+| `DATABASE_LOGGING` | `false` | Log every generated SQL statement |
+| `DATABASE_POOL_MAX` / `_MIN` | `10` / `0` | Connection pool bounds |
+| `NODE_ENV` | `development` | Environment |
+| `PORT` | `4000` | API port |
+| `WEB_ORIGIN` | `http://localhost:5173` | The only origin CORS allows |
+| `TEST_DATABASE_NAME` | `cleantrack_test` | Integration-test database. **Must end in `_test`** |
+| `VITE_API_BASE_URL` | `http://localhost:4000` | Proxy target for the dev server |
+
+`.env` is gitignored; `.env.example` is the committed template.
+
+## Database setup
+
+Schema changes are versioned SQL under `db/migrations/schema/`, applied by Flyway in a container.
+
+```bash
+npm run db:up        # start Postgres
+npm run db:migrate   # apply pending migrations
+npm run db:seed      # (re)load demo data — clears the three tables first
+npm run db:down      # stop Postgres (data survives in a named volume)
+npm run db:reset     # tear down including the volume, then migrate + seed
+```
+
+Migrations applied so far:
+
+| Version | Purpose |
+|---|---|
+| `V1001` | `equipment_status` enum, `equipment` table |
+| `V1002` | `cleaning_status` enum, `cleaning_records` table |
+| `V1003` | `audit_action` enum, `audit_logs` table with JSONB `changes` |
+| `V1004` | Indexes |
+| `V1005` | Re-index the cleaning log on `cleaned_at` instead of `created_at` |
+
+`flyway clean` is disabled in `db/run-migrations.sh`. In a system whose purpose is an immutable audit trail, a command that drops every table should not be reachable.
+
+## Running the app
+
+```bash
+npm run dev     # both, with colour-prefixed output
+```
+
+Or separately:
+
+```bash
+npm run dev -w @cleantrack/api    # http://localhost:4000
+npm run dev -w @cleantrack/web    # http://localhost:5173
+```
+
+Production build:
+
+```bash
+npm run build       # tsc for the API, tsc + vite build for the web app
+npm start -w @cleantrack/api
+```
+
+Other useful scripts:
+
+```bash
+npm run typecheck   # both workspaces, no emit
+npm run lint        # ESLint across the repo
+npm run format      # Prettier
+```
+
+The API exposes `GET /health` (process is up) and `GET /ready` (database is reachable).
+
+## Running the tests
+
+```bash
+npm test            # unit tests — no database needed
+npm run test:int    # integration tests — needs Docker + `npm run db:up`
+```
+
+| Suite | Count | What it covers |
+|---|---|---|
+| `apps/api/tests/unit` | 33 | The audit diff engine and pagination arithmetic. Pure functions, milliseconds, no infrastructure. |
+| `apps/api/tests/integration` | 51 | Real Postgres via Supertest: audit behaviour, transaction rollback, pagination boundaries, validation and error codes. |
+| `apps/web/src` | 16 | The audit timeline's rendering rules and the pagination control. |
+
+The integration suite creates a separate `cleantrack_test` database and applies the same Flyway migrations to it, so it tests the real schema rather than one an ORM invented. It refuses to run against any database whose name does not end in `_test`.
+
+## API reference
+
+Base path `/api`. Responses use three shapes and nothing else:
+
+```jsonc
+// single resource
+{ "data": { ... } }
+
+// list
+{ "data": [ ... ], "pagination": { "page": 1, "limit": 20, "total": 47, "totalPages": 3 } }
+
+// error
+{ "error": { "code": "VALIDATION_ERROR", "message": "Invalid request", "fields": { "page": "Page must be 1 or greater" } } }
+```
+
+### Equipment
+
+| Method | Path | Notes |
+|---|---|---|
+| `GET` | `/api/equipment` | `?page&limit&status&search`. Each row includes `cleaningRecordCount`. |
+| `POST` | `/api/equipment` | `{ name, code, status? }`. `code` is uppercased; duplicates are `409`. |
+| `GET` | `/api/equipment/:id` | |
+| `PUT` | `/api/equipment/:id` | Partial. At least one field required. |
+| `DELETE` | `/api/equipment/:id` | `204`, or `409` if it has cleaning records — see below. |
+
+### Cleaning records
+
+| Method | Path | Notes |
+|---|---|---|
+| `GET` | `/api/equipment/:equipmentId/cleaning-records` | `?page&limit&status`. Ordered by `cleanedAt` descending. |
+| `POST` | `/api/equipment/:equipmentId/cleaning-records` | `{ cleanedBy, cleanedAt, method, notes?, status? }`. Writes a `CREATED` audit entry. |
+| `GET` | `/api/cleaning-records/:id` | |
+| `PUT` | `/api/cleaning-records/:id` | Partial. Writes an `UPDATED` audit entry — only if something actually changed. |
+
+### Audit
+
+| Method | Path | Notes |
+|---|---|---|
+| `GET` | `/api/cleaning-records/:id/audit` | `?page&limit`. Newest first. |
+
+### Users
+
+| Method | Path | Notes |
+|---|---|---|
+| `GET` | `/api/users` | The fixed roster backing the UI's user switcher. |
+| `GET` | `/api/users/me` | Who the API considers the caller to be. |
+
+Send `x-user-id: user-1 | user-2 | user-3` to act as a given user. That value becomes the audit trail's `changedBy`.
+
+### Status codes
+
+| Code | Meaning |
+|---|---|
+| `200` / `201` / `204` | Success |
+| `400` | Malformed request (e.g. invalid JSON) |
+| `404` | Resource or route not found |
+| `409` | Duplicate equipment code, or deleting equipment that has records |
+| `422` | Validation failure — always with a `fields` map |
+| `500` | Unexpected. Never includes a stack trace or SQL. |
+
+### Try it
+
+```bash
+EQ=$(curl -s localhost:4000/api/equipment?search=MIX-001 | jq -r '.data[0].id')
+
+REC=$(curl -s -X POST localhost:4000/api/equipment/$EQ/cleaning-records \
+  -H 'Content-Type: application/json' -H 'x-user-id: user-1' \
+  -d '{"cleanedBy":"John Mathew","cleanedAt":"2026-08-26T08:00:00.000Z","method":"CIP","status":"PENDING"}' \
+  | jq -r '.data.id')
+
+curl -s -X PUT localhost:4000/api/cleaning-records/$REC \
+  -H 'Content-Type: application/json' -H 'x-user-id: user-2' \
+  -d '{"method":"Manual Scrub","status":"VERIFIED"}' > /dev/null
+
+curl -s localhost:4000/api/cleaning-records/$REC/audit | jq '.data'
+```
+
+## The audit trail
+
+Every create and every update of a cleaning record writes an entry to `audit_logs` capturing **who**, **when**, and **which fields changed from what to what**.
+
+`changes` is JSONB holding only the fields that actually changed:
+
+```json
+{
+  "method": { "old": "CIP",     "new": "Manual Scrub" },
+  "status": { "old": "PENDING", "new": "VERIFIED" }
+}
+```
+
+A creation is recorded as `null → value` for every tracked field, so the UI renders the first event with the same component as every later one:
+
+```json
+{
+  "cleanedBy": { "old": null, "new": "John Mathew" },
+  "method":    { "old": null, "new": "CIP" },
+  "status":    { "old": null, "new": "PENDING" }
+}
+```
+
+Five rules define the behaviour, each covered by a test:
+
+1. **Only changed fields appear.** Submitting a whole form where one field differs records one field.
+2. **A field absent from the payload is not a change; a field explicitly `null` is.** This is the difference between "I didn't touch the notes" and "I cleared the notes" — conflating them would either lose real edits or invent fake ones.
+3. **An update that changes nothing writes nothing** — no audit entry, and no `updated_at` bump. An entry claiming a change while listing no fields is worse than useless to an auditor.
+4. **The record and its audit entry commit together.** One transaction, with the row locked `FOR UPDATE` so concurrent edits cannot both diff against the same stale "before".
+5. **Only whitelisted fields are audited.** `AUDITED_FIELDS` is an explicit allowlist, so internal columns can never leak into a permanent regulatory record.
+
+The engine is one pure function — [`apps/api/src/utils/auditDiff.ts`](apps/api/src/utils/auditDiff.ts) — used by both the create and update paths. There is no second place that decides what "changed" means.
+
+Audit rows are append-only by construction: the repository exports no update or delete, and both foreign keys are `ON DELETE RESTRICT`, so a cleaning record can never be deleted out from under its own history.
+
+## Pagination
+
+Offset pagination, executed in Postgres — `LIMIT`/`OFFSET` via `findAndCountAll`, which returns rows and total count in one round trip. Nothing fetches a full result set and slices it in Node or React.
+
+```
+GET /api/equipment/:equipmentId/cleaning-records?page=2&limit=10&status=VERIFIED
+```
+
+```json
+{
+  "data": [ ... ],
+  "pagination": { "page": 2, "limit": 10, "total": 47, "totalPages": 5 }
+}
+```
+
+Details that matter:
+
+- `page ≥ 1`, `limit` between 1 and 100, default `page=1&limit=20`.
+- **Invalid input is a `422`, not a silent clamp.** A client sending `page=0` has a bug and should hear about it.
+- `totalPages` is `0` when there are no rows — an empty collection has no pages.
+- A page past the end returns an empty array with honest metadata, rather than clamping to the last page.
+- Every `ORDER BY` includes `id` as a tiebreaker. Without it, rows sharing a timestamp can be ordered differently between the query for page 1 and the query for page 2 — which is how a row appears twice, or not at all, while paging.
+- The sort matches an index exactly, so paging is an index scan rather than a sort of the whole partition:
+
+```
+Limit
+  ->  Index Scan using idx_cleaning_records_equipment_cleaned on cleaning_records
+        Index Cond: (equipment_id = '…'::uuid)
+```
+
+## Design decisions
+
+Full reasoning is in [NOTES.md](NOTES.md). In brief:
+
+- **Sequelize + Flyway**, rather than an ORM that owns migrations — schema changes are reviewable SQL, and the tests run against the same migrations as production.
+- **JSONB for `changes`** — one row per change event keeps who/when/what atomically consistent, and the audited field set is always read as a whole.
+- **Native Postgres enums** over `VARCHAR + CHECK`, so an invalid status is impossible at the storage layer.
+- **No cascading deletes anywhere.** Deleting equipment that has cleaning records returns `409` and directs the caller to retire it instead. Retirement is the real lifecycle operation; deletion would sever the audit chain.
+- **Offset over keyset pagination** — the UI needs page numbers and totals, and a per-equipment cleaning log is bounded in practice.
+- **snake_case in Postgres, camelCase in the domain** — audit field names are stored in JSONB and rendered directly, so they must be the names the API uses.
+
+## Known limitations
+
+Stated plainly, because the alternative is implying guarantees that do not exist:
+
+- **There is no authentication.** The acting user comes from an `x-user-id` header checked against a fixed roster in [`config/users.ts`](apps/api/src/config/users.ts). Anyone can claim to be anyone. This was a deliberate scope decision — real auth would add a users table, hashing, sessions and route guards without changing anything about the audit behaviour under evaluation — and it is confined to one middleware so it can be replaced without touching a service or a model.
+- **No authorisation or roles.** The roster carries role labels, but nothing enforces them.
+- **Equipment changes are not audited.** Only cleaning records are, as specified.
+- **`audit_logs.changed_by` is free text**, not a foreign key, because there is no users table yet.
+- **Audit history is append-only by convention and constraint, not by database permissions.** A superuser with direct database access could still alter it; a real regulated deployment would use restricted roles and likely write-once storage.
+- **No rate limiting, no request logging, no tracing.**
+- **Only the first page of audit history is shown in the UI drawer** (with a count of the rest). The endpoint paginates fully.
+- **No E2E test suite.** The app was verified manually and via a Playwright script during development, but that is not committed.

@@ -70,7 +70,7 @@ export function CleaningRecordFormModal({
     handleSubmit,
     reset,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, dirtyFields },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -108,7 +108,7 @@ export function CleaningRecordFormModal({
   }, [open, record, currentUser, reset]);
 
   const onSubmit = handleSubmit(async (values) => {
-    const payload = {
+    const full = {
       cleanedBy: values.cleanedBy,
       cleanedAt: fromDateTimeLocal(values.cleanedAt),
       method: values.method,
@@ -121,10 +121,31 @@ export function CleaningRecordFormModal({
 
     try {
       if (record) {
-        await updateMutation.mutateAsync({ id: record.id, input: payload });
+        // Send only the fields the user actually edited.
+        //
+        // This is not just an optimisation. A `datetime-local` input is
+        // minute-precision, so loading a stored timestamp of 09:11:39.207Z and
+        // submitting it back untouched yields 09:11:00.000Z — a real change at
+        // the data layer that the audit trail would faithfully record as
+        // "09:11 → 09:11". Submitting only dirty fields means an untouched
+        // control sends nothing, which the API reads as "leave it alone".
+        const patch = Object.fromEntries(
+          (Object.keys(full) as Array<keyof typeof full>)
+            .filter((field) => dirtyFields[field])
+            .map((field) => [field, full[field]]),
+        );
+
+        if (Object.keys(patch).length === 0) {
+          // Nothing was edited. The API would return the record unchanged
+          // without writing an audit entry, but there is no reason to ask.
+          onClose();
+          return;
+        }
+
+        await updateMutation.mutateAsync({ id: record.id, input: patch });
         toast.success("Cleaning record updated");
       } else {
-        await createMutation.mutateAsync(payload);
+        await createMutation.mutateAsync(full);
         toast.success("Cleaning record added");
       }
       onClose();

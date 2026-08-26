@@ -49,7 +49,7 @@ export function EquipmentFormModal({
     handleSubmit,
     reset,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, dirtyFields },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { name: "", code: "", status: "ACTIVE" },
@@ -69,7 +69,20 @@ export function EquipmentFormModal({
   const onSubmit = handleSubmit(async (values) => {
     try {
       if (equipment) {
-        await updateMutation.mutateAsync({ id: equipment.id, input: values });
+        // Only the edited fields, so saving an unchanged form does not bump
+        // updated_at and make the list report a change that never happened.
+        const patch = Object.fromEntries(
+          (Object.keys(values) as Array<keyof FormValues>)
+            .filter((field) => dirtyFields[field])
+            .map((field) => [field, values[field]]),
+        );
+
+        if (Object.keys(patch).length === 0) {
+          onClose();
+          return;
+        }
+
+        await updateMutation.mutateAsync({ id: equipment.id, input: patch });
         toast.success(`${values.name} updated`);
       } else {
         await createMutation.mutateAsync(values);

@@ -1,0 +1,129 @@
+# The whole stack in one command:
+#
+#   docker compose up --build
+#   docker compose run --rm seed     # optional demo data
+#
+# Then open http://localhost:8080.
+#
+# For day-to-day development prefer `npm run db:up && npm run dev`, which gives
+# hot reload. This file exists so the project can be run by someone who does not
+# want to install Node.
+name: cleantrack
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: cleantrack-postgres
+    restart: unless-stopped
+    ports:
+      - "5434:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-cleantrack}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
+    volumes:
+      - cleantrack_pgdata:/var/lib/postgresql/data
+    networks: [cleantrack-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-cleantrack}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Runs the Flyway schema track and exits. The API waits for it to complete
+  # successfully, so the app can never start against an unmigrated database.
+  migrator:
+    build:
+      context: ./db
+      dockerfile: Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-cleantrack}
+      FLYWAY_USER: ${POSTGRES_USER:-postgres}
+      FLYWAY_PASSWORD: ${POSTGRES_PASSWORD:-password}
+    networks: [cleantrack-net]
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: cleantrack-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrator:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-cleantrack}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
+      # nginx proxies /api on the web container's own origin, so requests are
+      # same-origin and this value is only a fallback.
+      WEB_ORIGIN: http://localhost:8080
+    ports:
+      - "4000:4000"
+    networks: [cleantrack-net]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:4000/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: cleantrack-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    networks: [cleantrack-net]
+
+  # Optional demo data. Not part of `up` — seeding truncates the tables, which
+  # should never happen implicitly on a restart.
+  #   docker compose run --rm seed
+  seed:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: build
+    profiles: ["tools"]
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: development
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-cleantrack}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
+    working_dir: /repo
+    command: ["node", "apps/api/dist/scripts/seed.js"]
+    networks: [cleantrack-net]
+
+volumes:
+  cleantrack_pgdata:
+
+networks:
+  cleantrack-net:
+    name: cleantrack-net
