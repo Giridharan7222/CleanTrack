@@ -1,0 +1,45 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: cleantrack-postgres
+    restart: unless-stopped
+    ports:
+      # Host port 5434 keeps a locally installed Postgres on 5432 untouched.
+      - "5434:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-cleantrack}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
+    volumes:
+      - cleantrack_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-cleantrack}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - cleantrack-net
+
+  migrator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: cleantrack-migrator
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-cleantrack}
+      FLYWAY_USER: ${POSTGRES_USER:-postgres}
+      FLYWAY_PASSWORD: ${POSTGRES_PASSWORD:-password}
+    networks:
+      - cleantrack-net
+
+volumes:
+  cleantrack_pgdata:
+
+networks:
+  cleantrack-net:
+    name: cleantrack-net

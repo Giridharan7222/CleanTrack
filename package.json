@@ -1,0 +1,38 @@
+{
+  "name": "cleantrack",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Equipment Cleaning & Audit Management",
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "dev": "concurrently --kill-others-on-fail --prefix-colors \"green,yellow\" --names \"api,web\" \"npm run dev -w @cleantrack/api\" \"npm run dev -w @cleantrack/web\"",
+    "db:up": "docker compose -f db/docker-compose.yml up -d postgres",
+    "db:down": "docker compose -f db/docker-compose.yml down",
+    "db:migrate": "docker compose -f db/docker-compose.yml build migrator && docker compose -f db/docker-compose.yml run --rm migrator",
+    "db:seed": "npm run seed -w @cleantrack/api",
+    "db:reset": "npm run db:down -- -v && npm run db:up && sleep 5 && npm run db:migrate && npm run db:seed",
+    "build": "npm run build -w @cleantrack/api && npm run build -w @cleantrack/web",
+    "test": "npm run test -w @cleantrack/api && npm run test -w @cleantrack/web",
+    "test:int": "npm run test:int -w @cleantrack/api",
+    "typecheck": "npm run typecheck -w @cleantrack/api && npm run typecheck -w @cleantrack/web",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "concurrently": "^9.1.2",
+    "eslint": "^10.9.1",
+    "globals": "^16.5.0",
+    "prettier": "^3.9.6",
+    "typescript": "5.9.3",
+    "typescript-eslint": "^8.68.0"
+  }
+}
