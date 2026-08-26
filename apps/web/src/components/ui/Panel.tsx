@@ -78,7 +78,16 @@ export function Modal({ open, onClose, title, description, children, footer }: P
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth aria-label={title}>
       <Header title={title} description={description} onClose={onClose} />
-      <DialogContent sx={{ px: 2.5, py: 2.5 }}>{children}</DialogContent>
+      {/*
+        The `&.MuiDialogContent-root` selector is not redundant. MUI ships
+        `.MuiDialogTitle-root + .MuiDialogContent-root { padding-top: 0 }` to
+        close the gap under a title, and that two-class selector outranks a
+        plain `sx` rule — which left no room above the first field, clipping
+        its floating label. Matching the specificity is what restores it.
+      */}
+      <DialogContent sx={{ "&.MuiDialogContent-root": { px: 2.5, pt: 3, pb: 2.5 } }}>
+        {children}
+      </DialogContent>
       {footer && <Footer>{footer}</Footer>}
     </Dialog>
   );
@@ -100,7 +109,7 @@ export function SidePanel({ open, onClose, title, description, children, footer 
     >
       <Box sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
         <Header title={title} description={description} onClose={onClose} />
-        <Box sx={{ flex: 1, overflowY: "auto", px: 2.5, py: 2.5 }}>{children}</Box>
+        <Box sx={{ flex: 1, overflowY: "auto", px: 2.5, pt: 3, pb: 2.5 }}>{children}</Box>
         {footer && <Footer>{footer}</Footer>}
       </Box>
     </Drawer>

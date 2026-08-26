@@ -26,7 +26,7 @@ import { formatDateTime, formatRelative } from "@/lib/format";
 import type { CleaningRecord, CleaningStatus } from "@/types/api";
 
 const COLUMN_COUNT = 6;
-const PAGE_SIZE = 20;
+const DEFAULT_PAGE_SIZE = 20;
 
 const STATUS_OPTIONS = [
   { value: "", label: "All statuses" },
@@ -39,6 +39,7 @@ export function EquipmentDetailPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const page = Number(searchParams.get("page") ?? 1);
+  const limit = Number(searchParams.get("limit") ?? DEFAULT_PAGE_SIZE);
   const status = (searchParams.get("status") ?? "") as CleaningStatus | "";
 
   const [formOpen, setFormOpen] = useState(false);
@@ -46,7 +47,7 @@ export function EquipmentDetailPage() {
   const [viewing, setViewing] = useState<CleaningRecord | null>(null);
 
   const equipmentQuery = useEquipment(id);
-  const recordsQuery = useCleaningRecords(id, { page, limit: PAGE_SIZE, status });
+  const recordsQuery = useCleaningRecords(id, { page, limit, status });
 
   function updateParam(key: string, value: string) {
     setSearchParams((params) => {
@@ -235,6 +236,7 @@ export function EquipmentDetailPage() {
             <Pagination
               pagination={recordsQuery.data.pagination}
               onPageChange={(next) => updateParam("page", String(next))}
+              onLimitChange={(next) => updateParam("limit", String(next))}
               label="records"
             />
           </Box>

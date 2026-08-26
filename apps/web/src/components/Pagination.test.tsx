@@ -54,19 +54,12 @@ describe("Pagination", () => {
     expect(onPageChange).toHaveBeenCalledWith(2);
   });
 
-  it("renders nothing when there are no rows", () => {
-    const { container } = render(
-      <Pagination
-        pagination={meta({ total: 0, totalPages: 0 })}
-        onPageChange={vi.fn()}
-        label="records"
-      />,
-    );
-
-    expect(container).toBeEmptyDOMElement();
-  });
-
-  it("hides the page controls when everything fits on one page", () => {
+  /**
+   * The controls used to be hidden when everything fit on one page. The effect
+   * was that pagination looked missing from the product entirely, which is a
+   * worse problem than a disabled button pair.
+   */
+  it("stays visible when everything fits on one page", () => {
     render(
       <Pagination
         pagination={meta({ total: 6, totalPages: 1 })}
@@ -76,6 +69,67 @@ describe("Pagination", () => {
     );
 
     expect(screen.getByText("1–6")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Next page" })).not.toBeInTheDocument();
+    expect(screen.getByText(/Page 1 of 1/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled();
+  });
+
+  it("reports an empty collection without inventing a range", () => {
+    render(
+      <Pagination
+        pagination={meta({ total: 0, totalPages: 0 })}
+        onPageChange={vi.fn()}
+        label="records"
+      />,
+    );
+
+    expect(screen.getByText("No records")).toBeInTheDocument();
+    // totalPages is 0 for an empty collection, but "Page 1 of 0" reads as broken.
+    expect(screen.getByText(/Page 1 of 1/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
+  });
+
+  describe("rows per page", () => {
+    it("is hidden unless the caller can handle a change", () => {
+      render(<Pagination pagination={meta()} onPageChange={vi.fn()} label="records" />);
+
+      expect(screen.queryByLabelText("Rows")).not.toBeInTheDocument();
+    });
+
+    it("shows the current page size and reports a new one", async () => {
+      const onLimitChange = vi.fn();
+      render(
+        <Pagination
+          pagination={meta()}
+          onPageChange={vi.fn()}
+          onLimitChange={onLimitChange}
+          label="records"
+        />,
+      );
+
+      const select = screen.getByLabelText("Rows");
+      expect(select).toHaveValue("10");
+
+      await userEvent.selectOptions(select, "50");
+      expect(onLimitChange).toHaveBeenCalledWith(50);
+    });
+
+    /** Every option must be within the API's 1–100 limit, or it would 422. */
+    it("offers only page sizes the API accepts", () => {
+      render(
+        <Pagination
+          pagination={meta()}
+          onPageChange={vi.fn()}
+          onLimitChange={vi.fn()}
+          label="records"
+        />,
+      );
+
+      const sizes = screen
+        .getAllByRole("option")
+        .map((option) => Number((option as HTMLOptionElement).value));
+
+      expect(sizes.every((size) => size >= 1 && size <= 100)).toBe(true);
+    });
   });
 });

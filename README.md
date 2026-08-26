@@ -15,6 +15,7 @@ Pharmaceutical manufacturing equipment must be cleaned between production runs, 
 - [Project structure](#project-structure)
 - [Prerequisites](#prerequisites)
 - [Quick start](#quick-start)
+- [Demo accounts](#demo-accounts)
 - [Environment variables](#environment-variables)
 - [Database setup](#database-setup)
 - [Running the app](#running-the-app)
@@ -79,8 +80,8 @@ The audit diff itself is a pure function with no database import, which is what 
 db/                            PostgreSQL + Flyway
   docker-compose.yml           postgres (host port 5434) + migrator
   run-migrations.sh            applies the schema track, then the seeder track
-  migrations/schema/           V1001…V1005 — structural DDL
-  migrations/seeder/           V2001…V2003 — demo data
+  migrations/schema/           V1001…V1006 — structural DDL
+  migrations/seeder/           V2001…V2005 — demo data
 
 apps/api/
   src/
@@ -95,7 +96,7 @@ apps/api/
     utils/pagination.ts        offset arithmetic
   tests/
     unit/                      audit diff, pagination (no database)
-    integration/               audit, pagination, equipment (real Postgres)
+    integration/               auth, audit, pagination, equipment (real Postgres)
 
 apps/web/
   src/
@@ -129,17 +130,30 @@ npm run db:migrate        # apply the schema migrations, then the demo data
 npm run dev               # API on :4000, web on :5173
 ```
 
-Open **http://localhost:5173**. Sign in with any seeded account, or create your own:
+Open **http://localhost:5173** and sign in with one of the [demo accounts](#demo-accounts) below, or create your own from the sign-up page.
 
-| Email                         | Role                  |
-| ----------------------------- | --------------------- |
-| `john.mathew@cleantrack.test` | Cleaning Operator     |
-| `david.chen@cleantrack.test`  | QA Verifier           |
-| `priya.nair@cleantrack.test`  | Production Supervisor |
-
-All seeded accounts share the password **`CleanTrack2026!`** — a demo fixture, stated here rather than left to be discovered.
+> **Which port?** `npm run dev` serves the app from Vite on **:5173**; `docker compose up` serves the production build from nginx on **:8080**. The API is on **:4000** either way, but you rarely hit it directly — both front-ends proxy `/api` on their own origin, which is what keeps the session cookie same-site.
 
 The seed loads a small but plausible plant — 10 pieces of equipment, 104 cleaning records and 114 audit entries across 6 users. `MIX-001` carries 26 records so pagination is exercised on first load, `GRAN-002` carries none so the empty state is reachable, `COAT-001`'s top row has a four-entry history touched by four different people, and two units are `RETIRED` while keeping their history.
+
+## Demo accounts
+
+The seed creates six accounts, one per person the demo audit trail attributes work to. Every account uses the same password, `CleanTrack2026!`:
+
+| Name            | Email                             | Password          | Role                  |
+| --------------- | --------------------------------- | ----------------- | --------------------- |
+| John Mathew     | `john.mathew@cleantrack.test`     | `CleanTrack2026!` | Cleaning Operator     |
+| David Chen      | `david.chen@cleantrack.test`      | `CleanTrack2026!` | QA Verifier           |
+| Priya Nair      | `priya.nair@cleantrack.test`      | `CleanTrack2026!` | Production Supervisor |
+| Sarah Okafor    | `sarah.okafor@cleantrack.test`    | `CleanTrack2026!` | QA Verifier           |
+| Rahul Deshpande | `rahul.deshpande@cleantrack.test` | `CleanTrack2026!` | Cleaning Operator     |
+| Elena Rossi     | `elena.rossi@cleantrack.test`     | `CleanTrack2026!` | Production Supervisor |
+
+Sign in as two different people and edit the same cleaning record to see the audit trail attribute each change to the account that made it — that attribution comes from the verified session, never from the request body.
+
+> **These are fixture credentials for a local demo.** A shared password across six accounts is fine for that and unacceptable anywhere else. They are stated here rather than left to be discovered, and the hash lives in `db/migrations/seeder/V2004__seed_users.sql`; delete that migration for any real deployment.
+
+Roles are recorded and displayed but do not restrict anything yet — see [Known limitations](#known-limitations).
 
 ## Environment variables
 

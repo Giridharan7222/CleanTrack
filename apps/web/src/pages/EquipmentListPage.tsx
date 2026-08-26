@@ -26,7 +26,7 @@ import { ApiError } from "@/services/apiClient";
 import type { Equipment, EquipmentStatus } from "@/types/api";
 
 const COLUMN_COUNT = 6;
-const PAGE_SIZE = 20;
+const DEFAULT_PAGE_SIZE = 20;
 
 const STATUS_OPTIONS = [
   { value: "", label: "All statuses" },
@@ -41,6 +41,9 @@ export function EquipmentListPage() {
   // reload or a back navigation from a detail page.
   const [searchParams, setSearchParams] = useSearchParams();
   const page = Number(searchParams.get("page") ?? 1);
+  // Rows-per-page lives in the URL alongside the page, so a link carries the
+  // whole view rather than half of it.
+  const limit = Number(searchParams.get("limit") ?? DEFAULT_PAGE_SIZE);
   const status = (searchParams.get("status") ?? "") as EquipmentStatus | "";
   const search = searchParams.get("search") ?? "";
 
@@ -67,7 +70,7 @@ export function EquipmentListPage() {
     return () => window.clearTimeout(timer);
   }, [searchInput, search, setSearchParams]);
 
-  const query = useEquipmentList({ page, limit: PAGE_SIZE, status, search });
+  const query = useEquipmentList({ page, limit, status, search });
   const deleteMutation = useDeleteEquipment();
 
   function updateParam(key: string, value: string) {
@@ -268,6 +271,9 @@ export function EquipmentListPage() {
           <Pagination
             pagination={query.data.pagination}
             onPageChange={(next) => updateParam("page", String(next))}
+            // Changing the page size resets to page 1 — staying on page 4 while
+            // the pages get bigger would land the user somewhere arbitrary.
+            onLimitChange={(next) => updateParam("limit", String(next))}
             label="equipment"
           />
         )}
