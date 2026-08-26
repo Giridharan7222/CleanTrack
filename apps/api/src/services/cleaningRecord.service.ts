@@ -1,5 +1,5 @@
 import database from "../config/database";
-import type { CurrentUser } from "../config/users";
+import type { AuthUser } from "./auth.service";
 import type { CleaningRecord } from "../models";
 import * as cleaningRecordRepository from "../repositories/cleaningRecord.repository";
 import * as auditLogRepository from "../repositories/auditLog.repository";
@@ -102,7 +102,7 @@ export async function getById(id: string): Promise<CleaningRecordView> {
 export async function create(
   equipmentId: string,
   body: CreateCleaningRecordBody,
-  actor: CurrentUser,
+  actor: AuthUser,
 ): Promise<CleaningRecordView> {
   await equipmentService.getOrThrow(equipmentId);
 
@@ -123,6 +123,7 @@ export async function create(
       {
         cleaningRecordId: record.id,
         changedBy: actor.name,
+        changedById: actor.id,
         action: "CREATED",
         // A creation is recorded as null → value for every tracked field, so the
         // UI can render the first event with the same component as every later one.
@@ -154,7 +155,7 @@ export async function create(
 export async function update(
   id: string,
   body: UpdateCleaningRecordBody,
-  actor: CurrentUser,
+  actor: AuthUser,
 ): Promise<CleaningRecordView> {
   return database.transaction(async (transaction) => {
     const record = await cleaningRecordRepository.findByIdForUpdate(id, transaction);
@@ -174,6 +175,7 @@ export async function update(
       {
         cleaningRecordId: updated.id,
         changedBy: actor.name,
+        changedById: actor.id,
         action: "UPDATED",
         changes,
       },

@@ -80,3 +80,10 @@ export function isEnumField(field: string): boolean {
 export function isDateField(field: string): boolean {
   return DATE_FIELDS.has(field);
 }
+
+/** Role codes as a person reads them. Mirrors the API's USER_ROLE_LABELS. */
+export const USER_ROLE_LABELS: Record<string, string> = {
+  OPERATOR: "Cleaning Operator",
+  QA: "QA Verifier",
+  SUPERVISOR: "Production Supervisor",
+};

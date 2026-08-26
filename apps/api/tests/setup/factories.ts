@@ -1,3 +1,5 @@
+import request from "supertest";
+import app from "../../src/app";
 import { Equipment } from "../../src/models";
 import type { EquipmentStatus } from "../../src/types/domain";
 
@@ -40,4 +42,25 @@ export function cleaningRecordPayload(
     status: "PENDING",
     ...overrides,
   };
+}
+
+/**
+ * Create an account and return its session cookie, ready to set on requests.
+ *
+ * Suites that only need *a* signed-in user call this once in `beforeEach`; the
+ * auth suite exercises signup and login directly instead.
+ */
+export async function signInAs(
+  name = "John Mathew",
+  role: "OPERATOR" | "QA" | "SUPERVISOR" = "OPERATOR",
+): Promise<string> {
+  const email = `${name.toLowerCase().replace(/\s+/g, ".")}@cleantrack.test`;
+
+  const response = await request(app)
+    .post("/api/auth/signup")
+    .send({ name, email, password: "integration-test-password", role })
+    .expect(201);
+
+  const cookies = response.headers["set-cookie"] as unknown as string[] | undefined;
+  return (cookies ?? []).join("; ");
 }

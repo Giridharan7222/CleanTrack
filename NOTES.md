@@ -93,6 +93,27 @@ Two things reduce the blast radius. The `CREATED` entries are _derived_ from the
 
 If I were choosing freely I would keep the seed in the application for the audit rows specifically, precisely because that is the feature under evaluation. Seeding structural data — the equipment list — belongs in Flyway either way.
 
+### Why authentication looks like this
+
+The brief lists auth as a stretch goal, framed as _"simple auth / 'current user' so `cleanedBy` and the audit 'who' are real"_. I read "simple" as the operative word and drew the line there: signup, login, logout, and a session. No password reset, email verification, refresh-token rotation, account lockout, or third-party providers.
+
+**A JWT in an httpOnly cookie, not a token in `localStorage`.** A token in `localStorage` is readable by any script on the page, so a single XSS bug hands an attacker a session. An httpOnly cookie is not readable by script at all. The usual argument against cookies is CSRF, but both the dev server and the production nginx config proxy `/api` on the front-end's own origin, so the cookie is same-site — `SameSite=Lax` closes the cross-site form-post vector while still letting a link into the app keep you signed in.
+
+**No refresh tokens.** They exist to keep access tokens short-lived while avoiding constant re-authentication. With a 12-hour session and no cross-service token passing, that machinery would add a rotation endpoint, a revocation store, and a race condition around concurrent refreshes, in exchange for nothing this application needs.
+
+**The session is re-read from the database on every request**, rather than trusted from the token's claims. A token is a bearer credential valid until it expires; re-reading is what makes a deleted account stop working immediately instead of at expiry. It costs one indexed primary-key lookup.
+
+**Two details in the login path are deliberate and easy to get wrong:**
+
+- The failure message is identical for "no such account" and "wrong password". Distinguishing them turns the login form into a way to enumerate who has an account here.
+- When no account matches, the password is still compared — against a pre-computed dummy hash. Without that, an unknown email would return in microseconds while a known one took the full bcrypt cost, and that timing difference leaks the same information the shared message was hiding.
+
+**`audit_logs` keeps both `changed_by` (a name) and `changed_by_id` (a foreign key).** This looks like denormalisation and is intentional. An audit entry must read the same in five years as it did the day it was written: if someone's name is corrected, or their account is closed, the history should still show who made the change _at the time_. The id gives durable traceability; the name gives a stable human record. Only one of those properties is available if you keep just one column.
+
+**What is not there, and matters:** there is no authorisation. Every signed-in user can do everything, including verifying a cleaning they logged themselves. Segregation of duties is the entire point of the `PENDING → VERIFIED` transition, so in a regulated deployment that is the first rule I would add — and the roles are already recorded, so it is a guard rather than a schema change.
+
+There is also no rate limiting on login. That is a genuine gap rather than a scoping decision, and it is the other thing I would fix before this faced a network.
+
 ### Why deleting equipment is restricted rather than cascading
 
 `DELETE /api/equipment/:id` succeeds only when the equipment has zero cleaning records. Otherwise it returns `409` telling the caller to set the status to `RETIRED`.
@@ -129,7 +150,7 @@ Tailwind is the one styling dependency, with the palette defined as CSS variable
 
 ## Trade-offs and things kept deliberately simple
 
-- **Authentication is a header.** See [Known limitations](README.md#known-limitations). The important part is that the shortcut is confined to one middleware and one constant; every consumer reads `req.currentUser`.
+- **Authentication is real but minimal.** See below. The scope line is drawn at "can this system tell who did something, truthfully" — which the audit trail depends on — rather than at "is this account system production-complete", which it is not.
 - **No optimistic updates.** Mutations invalidate and refetch. For a compliance tool, showing a change as saved before the server has confirmed it is exactly the wrong bias.
 - **No sorting controls on tables.** Adding them means either sorting client-side within a page (wrong, and misleading) or plumbing a validated `sort` parameter through to indexed columns. The latter is the right implementation, but the brief said not to over-build, and the fixed sorts are the ones these tables are actually read in.
 - **Search is `ILIKE '%term%'`.** Correct and safe (parameterised by Sequelize), but it cannot use a B-tree index. At a few thousand pieces of equipment that is irrelevant; a trigram index or full-text search would be the fix if it were not.
@@ -165,7 +186,7 @@ There is a tempting fix I deliberately did not take: making the server ignore su
 
 Roughly in the order I would tackle them:
 
-1. **Real authentication and roles.** Sessions or JWT, a users table, `audit_logs.changed_by` as a foreign key, and route guards. The natural first authorisation rule is that verifying a cleaning record should require a different role from performing it — segregation of duties is the point of the `PENDING → VERIFIED` transition, and right now nothing enforces it.
+1. **Authorisation, and rate limiting on login.** Authentication landed; neither of these did. The first authorisation rule I would add is that verifying a cleaning record requires a different person from the one who logged it — segregation of duties is the point of the `PENDING → VERIFIED` transition, and right now nothing enforces it. Login has no attempt throttling at all, which is the more urgent of the two.
 2. **Restricted database roles.** The application role should have `INSERT` but not `UPDATE`/`DELETE` on `audit_logs`. Append-only is currently enforced by the application and by foreign keys; it should also be enforced by permissions.
 3. **Audit equipment changes too.** The diff engine is generic enough; it needs a second audited-field allowlist and a polymorphic (or second) audit table.
 4. **A shared types package** generated from the API — or an OpenAPI spec — so the front-end contract cannot drift silently.

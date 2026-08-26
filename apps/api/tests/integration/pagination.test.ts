@@ -1,6 +1,6 @@
 import request from "supertest";
 import app from "../../src/app";
-import { createEquipment, cleaningRecordPayload } from "../setup/factories";
+import { createEquipment, cleaningRecordPayload, signInAs } from "../setup/factories";
 import type { Equipment } from "../../src/models";
 
 /**
@@ -11,7 +11,11 @@ import type { Equipment } from "../../src/models";
  * duplicate rows, and that filters and pagination compose correctly.
  */
 
-const USER = "user-1";
+let session = "";
+
+beforeEach(async () => {
+  session = await signInAs();
+});
 
 /** Create `count` records in a known order, oldest first. */
 async function seedRecords(
@@ -24,7 +28,7 @@ async function seedRecords(
   for (let i = 0; i < count; i += 1) {
     const response = await request(app)
       .post(`/api/equipment/${equipment.id}/cleaning-records`)
-      .set("x-user-id", USER)
+      .set("Cookie", session)
       .send(
         cleaningRecordPayload({
           method: `Method ${String(i).padStart(2, "0")}`,
@@ -46,6 +50,7 @@ describe("GET /api/equipment/:equipmentId/cleaning-records — pagination", () =
 
     const response = await request(app)
       .get(`/api/equipment/${equipment.id}/cleaning-records`)
+      .set("Cookie", session)
       .query({ page: 1, limit: 10 })
       .expect(200);
 
@@ -65,10 +70,12 @@ describe("GET /api/equipment/:equipmentId/cleaning-records — pagination", () =
     const [pageOne, pageTwo] = await Promise.all([
       request(app)
         .get(`/api/equipment/${equipment.id}/cleaning-records`)
+        .set("Cookie", session)
         .query({ page: 1, limit: 10 })
         .expect(200),
       request(app)
         .get(`/api/equipment/${equipment.id}/cleaning-records`)
+        .set("Cookie", session)
         .query({ page: 2, limit: 10 })
         .expect(200),
     ]);
@@ -86,6 +93,7 @@ describe("GET /api/equipment/:equipmentId/cleaning-records — pagination", () =
 
     const response = await request(app)
       .get(`/api/equipment/${equipment.id}/cleaning-records`)
+      .set("Cookie", session)
       .query({ page: 3, limit: 10 })
       .expect(200);
 
@@ -106,6 +114,7 @@ describe("GET /api/equipment/:equipmentId/cleaning-records — pagination", () =
     for (const page of [1, 2, 3]) {
       const response = await request(app)
         .get(`/api/equipment/${equipment.id}/cleaning-records`)
+        .set("Cookie", session)
         .query({ page, limit: 10 })
         .expect(200);
       seen.push(...response.body.data.map((r: { id: string }) => r.id));
@@ -134,13 +143,14 @@ describe("GET /api/equipment/:equipmentId/cleaning-records — pagination", () =
     for (const cleanedAt of cleaningDates) {
       await request(app)
         .post(`/api/equipment/${equipment.id}/cleaning-records`)
-        .set("x-user-id", USER)
+        .set("Cookie", session)
         .send(cleaningRecordPayload({ cleanedAt }))
         .expect(201);
     }
 
     const response = await request(app)
       .get(`/api/equipment/${equipment.id}/cleaning-records`)
+      .set("Cookie", session)
       .expect(200);
 
     expect(response.body.data.map((r: { cleanedAt: string }) => r.cleanedAt)).toEqual([
@@ -157,6 +167,7 @@ describe("GET /api/equipment/:equipmentId/cleaning-records — pagination", () =
 
     const response = await request(app)
       .get(`/api/equipment/${equipment.id}/cleaning-records`)
+      .set("Cookie", session)
       .query({ page: 9, limit: 10 })
       .expect(200);
 
@@ -174,6 +185,7 @@ describe("GET /api/equipment/:equipmentId/cleaning-records — pagination", () =
 
     const response = await request(app)
       .get(`/api/equipment/${equipment.id}/cleaning-records`)
+      .set("Cookie", session)
       .expect(200);
 
     expect(response.body.data).toEqual([]);
@@ -191,6 +203,7 @@ describe("GET /api/equipment/:equipmentId/cleaning-records — pagination", () =
 
     const response = await request(app)
       .get(`/api/equipment/${equipment.id}/cleaning-records`)
+      .set("Cookie", session)
       .expect(200);
 
     expect(response.body.data).toHaveLength(20);
@@ -208,6 +221,7 @@ describe("GET /api/equipment/:equipmentId/cleaning-records — pagination", () =
 
       const response = await request(app)
         .get(`/api/equipment/${equipment.id}/cleaning-records`)
+        .set("Cookie", session)
         .query({ status: "VERIFIED" })
         .expect(200);
 
@@ -226,6 +240,7 @@ describe("GET /api/equipment/:equipmentId/cleaning-records — pagination", () =
 
       const response = await request(app)
         .get(`/api/equipment/${equipment.id}/cleaning-records`)
+        .set("Cookie", session)
         .query({ status: "PENDING", page: 2, limit: 4 })
         .expect(200);
 
@@ -246,6 +261,7 @@ describe("GET /api/equipment/:equipmentId/cleaning-records — pagination", () =
 
       const response = await request(app)
         .get(`/api/equipment/${filler.id}/cleaning-records`)
+        .set("Cookie", session)
         .expect(200);
 
       expect(response.body.pagination.total).toBe(7);
@@ -261,6 +277,7 @@ describe("GET /api/equipment/:equipmentId/cleaning-records — pagination", () =
 
       const response = await request(app)
         .get(`/api/equipment/${equipment.id}/cleaning-records`)
+        .set("Cookie", session)
         .query({ page: 0 })
         .expect(422);
 
@@ -273,6 +290,7 @@ describe("GET /api/equipment/:equipmentId/cleaning-records — pagination", () =
 
       const response = await request(app)
         .get(`/api/equipment/${equipment.id}/cleaning-records`)
+        .set("Cookie", session)
         .query({ limit: 1000 })
         .expect(422);
 
@@ -284,6 +302,7 @@ describe("GET /api/equipment/:equipmentId/cleaning-records — pagination", () =
 
       await request(app)
         .get(`/api/equipment/${equipment.id}/cleaning-records`)
+        .set("Cookie", session)
         .query({ page: "abc" })
         .expect(422);
     });
@@ -293,6 +312,7 @@ describe("GET /api/equipment/:equipmentId/cleaning-records — pagination", () =
 
       const response = await request(app)
         .get(`/api/equipment/${equipment.id}/cleaning-records`)
+        .set("Cookie", session)
         .query({ status: "ARCHIVED" })
         .expect(422);
 
@@ -302,6 +322,7 @@ describe("GET /api/equipment/:equipmentId/cleaning-records — pagination", () =
     it("404s for equipment that does not exist", async () => {
       const response = await request(app)
         .get("/api/equipment/00000000-0000-4000-8000-000000000000/cleaning-records")
+        .set("Cookie", session)
         .expect(404);
 
       expect(response.body.error.code).toBe("NOT_FOUND");
@@ -316,7 +337,11 @@ describe("GET /api/equipment — pagination", () => {
     await createEquipment({ name: "Gamma Packer", code: "GAMMA-1" });
     await seedRecords(first, 3);
 
-    const response = await request(app).get("/api/equipment").query({ limit: 2 }).expect(200);
+    const response = await request(app)
+      .get("/api/equipment")
+      .set("Cookie", session)
+      .query({ limit: 2 })
+      .expect(200);
 
     expect(response.body.data).toHaveLength(2);
     expect(response.body.pagination).toEqual({
@@ -337,14 +362,23 @@ describe("GET /api/equipment — pagination", () => {
 
     const retired = await request(app)
       .get("/api/equipment")
+      .set("Cookie", session)
       .query({ status: "RETIRED" })
       .expect(200);
     expect(retired.body.pagination.total).toBe(1);
 
-    const byName = await request(app).get("/api/equipment").query({ search: "mixing" }).expect(200);
+    const byName = await request(app)
+      .get("/api/equipment")
+      .set("Cookie", session)
+      .query({ search: "mixing" })
+      .expect(200);
     expect(byName.body.pagination.total).toBe(1);
 
-    const byCode = await request(app).get("/api/equipment").query({ search: "FILL-5" }).expect(200);
+    const byCode = await request(app)
+      .get("/api/equipment")
+      .set("Cookie", session)
+      .query({ search: "FILL-5" })
+      .expect(200);
     expect(byCode.body.data[0].code).toBe("FILL-500");
   });
 });

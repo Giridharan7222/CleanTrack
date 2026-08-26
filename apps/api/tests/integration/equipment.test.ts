@@ -1,19 +1,29 @@
 import request from "supertest";
 import app from "../../src/app";
 import { Equipment } from "../../src/models";
-import { createEquipment, cleaningRecordPayload } from "../setup/factories";
+import { createEquipment, cleaningRecordPayload, signInAs } from "../setup/factories";
 
 /**
  * Equipment CRUD, focused on the rules that are not obvious from the schema:
  * code uniqueness, code normalisation, and the deletion policy that protects
  * audit history.
+ *
+ * Every route here sits behind authentication, so each test runs as a signed-in
+ * user. Whether the guard itself works is auth.test.ts's job, not this file's.
  */
+
+let session = "";
+
+beforeEach(async () => {
+  session = await signInAs();
+});
 
 describe("equipment API", () => {
   describe("POST /api/equipment", () => {
     it("creates equipment and defaults its status to ACTIVE", async () => {
       const response = await request(app)
         .post("/api/equipment")
+        .set("Cookie", session)
         .send({ name: "Mixing Machine A", code: "MIX-001" })
         .expect(201);
 
@@ -28,6 +38,7 @@ describe("equipment API", () => {
     it("uppercases the code so casing cannot split one machine's history", async () => {
       const response = await request(app)
         .post("/api/equipment")
+        .set("Cookie", session)
         .send({ name: "Mixing Machine A", code: "mix-002" })
         .expect(201);
 
@@ -39,6 +50,7 @@ describe("equipment API", () => {
 
       const response = await request(app)
         .post("/api/equipment")
+        .set("Cookie", session)
         .send({ name: "Another Mixer", code: "MIX-003" })
         .expect(409);
 
@@ -51,12 +63,17 @@ describe("equipment API", () => {
 
       await request(app)
         .post("/api/equipment")
+        .set("Cookie", session)
         .send({ name: "Another Mixer", code: "mix-004" })
         .expect(409);
     });
 
     it("422s with per-field messages when required fields are missing", async () => {
-      const response = await request(app).post("/api/equipment").send({}).expect(422);
+      const response = await request(app)
+        .post("/api/equipment")
+        .set("Cookie", session)
+        .send({})
+        .expect(422);
 
       expect(response.body.error.code).toBe("VALIDATION_ERROR");
       expect(response.body.error.fields).toEqual({
@@ -68,6 +85,7 @@ describe("equipment API", () => {
     it("422s on a whitespace-only name", async () => {
       const response = await request(app)
         .post("/api/equipment")
+        .set("Cookie", session)
         .send({ name: "   ", code: "MIX-005" })
         .expect(422);
 
@@ -77,6 +95,7 @@ describe("equipment API", () => {
     it("422s on an unknown status", async () => {
       await request(app)
         .post("/api/equipment")
+        .set("Cookie", session)
         .send({ name: "Mixer", code: "MIX-006", status: "BROKEN" })
         .expect(422);
     });
@@ -86,17 +105,26 @@ describe("equipment API", () => {
     it("returns one equipment", async () => {
       const equipment = await createEquipment({ name: "Filling Machine B", code: "FILL-001" });
 
-      const response = await request(app).get(`/api/equipment/${equipment.id}`).expect(200);
+      const response = await request(app)
+        .get(`/api/equipment/${equipment.id}`)
+        .set("Cookie", session)
+        .expect(200);
 
       expect(response.body.data).toMatchObject({ code: "FILL-001", name: "Filling Machine B" });
     });
 
     it("404s for an unknown id", async () => {
-      await request(app).get("/api/equipment/00000000-0000-4000-8000-000000000000").expect(404);
+      await request(app)
+        .get("/api/equipment/00000000-0000-4000-8000-000000000000")
+        .set("Cookie", session)
+        .expect(404);
     });
 
     it("422s for a malformed id rather than treating it as not found", async () => {
-      const response = await request(app).get("/api/equipment/not-a-uuid").expect(422);
+      const response = await request(app)
+        .get("/api/equipment/not-a-uuid")
+        .set("Cookie", session)
+        .expect(422);
 
       expect(response.body.error.fields.id).toBe("Must be a valid UUID");
     });
@@ -108,6 +136,7 @@ describe("equipment API", () => {
 
       const response = await request(app)
         .put(`/api/equipment/${equipment.id}`)
+        .set("Cookie", session)
         .send({ name: "New Name" })
         .expect(200);
 
@@ -120,6 +149,7 @@ describe("equipment API", () => {
 
       const response = await request(app)
         .put(`/api/equipment/${equipment.id}`)
+        .set("Cookie", session)
         .send({ status: "RETIRED" })
         .expect(200);
 
@@ -129,7 +159,11 @@ describe("equipment API", () => {
     it("422s on an empty update body", async () => {
       const equipment = await createEquipment({ code: "UPD-002" });
 
-      await request(app).put(`/api/equipment/${equipment.id}`).send({}).expect(422);
+      await request(app)
+        .put(`/api/equipment/${equipment.id}`)
+        .set("Cookie", session)
+        .send({})
+        .expect(422);
     });
   });
 
@@ -137,7 +171,10 @@ describe("equipment API", () => {
     it("deletes equipment that has no cleaning records", async () => {
       const equipment = await createEquipment({ code: "DEL-001" });
 
-      await request(app).delete(`/api/equipment/${equipment.id}`).expect(204);
+      await request(app)
+        .delete(`/api/equipment/${equipment.id}`)
+        .set("Cookie", session)
+        .expect(204);
 
       expect(await Equipment.findByPk(equipment.id)).toBeNull();
     });
@@ -151,11 +188,14 @@ describe("equipment API", () => {
       const equipment = await createEquipment({ code: "DEL-002" });
       await request(app)
         .post(`/api/equipment/${equipment.id}/cleaning-records`)
-        .set("x-user-id", "user-1")
+        .set("Cookie", session)
         .send(cleaningRecordPayload())
         .expect(201);
 
-      const response = await request(app).delete(`/api/equipment/${equipment.id}`).expect(409);
+      const response = await request(app)
+        .delete(`/api/equipment/${equipment.id}`)
+        .set("Cookie", session)
+        .expect(409);
 
       expect(response.body.error.code).toBe("CONFLICT");
       expect(response.body.error.message).toMatch(/RETIRED/);
@@ -163,13 +203,19 @@ describe("equipment API", () => {
     });
 
     it("404s for an unknown id", async () => {
-      await request(app).delete("/api/equipment/00000000-0000-4000-8000-000000000000").expect(404);
+      await request(app)
+        .delete("/api/equipment/00000000-0000-4000-8000-000000000000")
+        .set("Cookie", session)
+        .expect(404);
     });
   });
 
   describe("error handling", () => {
     it("404s with a structured error for an unknown route", async () => {
-      const response = await request(app).get("/api/does-not-exist").expect(404);
+      const response = await request(app)
+        .get("/api/does-not-exist")
+        .set("Cookie", session)
+        .expect(404);
 
       expect(response.body.error.code).toBe("NOT_FOUND");
     });
@@ -177,6 +223,7 @@ describe("equipment API", () => {
     it("400s on a malformed JSON body", async () => {
       const response = await request(app)
         .post("/api/equipment")
+        .set("Cookie", session)
         .set("Content-Type", "application/json")
         .send("{ not json")
         .expect(400);
@@ -185,7 +232,10 @@ describe("equipment API", () => {
     });
 
     it("never includes a stack trace in an error response", async () => {
-      const response = await request(app).get("/api/equipment/not-a-uuid").expect(422);
+      const response = await request(app)
+        .get("/api/equipment/not-a-uuid")
+        .set("Cookie", session)
+        .expect(422);
 
       expect(JSON.stringify(response.body)).not.toMatch(/at .*\(.*:\d+:\d+\)/);
       expect(response.body).not.toHaveProperty("stack");
@@ -200,7 +250,7 @@ describe("cleaning record validation", () => {
 
     const response = await request(app)
       .post(`/api/equipment/${equipment.id}/cleaning-records`)
-      .set("x-user-id", "user-1")
+      .set("Cookie", session)
       .send(cleaningRecordPayload({ cleanedAt: tomorrow }))
       .expect(422);
 
@@ -212,7 +262,7 @@ describe("cleaning record validation", () => {
 
     await request(app)
       .post(`/api/equipment/${equipment.id}/cleaning-records`)
-      .set("x-user-id", "user-1")
+      .set("Cookie", session)
       .send(cleaningRecordPayload({ cleanedAt: "20th August" }))
       .expect(422);
   });
@@ -222,7 +272,7 @@ describe("cleaning record validation", () => {
 
     const response = await request(app)
       .post(`/api/equipment/${equipment.id}/cleaning-records`)
-      .set("x-user-id", "user-1")
+      .set("Cookie", session)
       .send({
         cleanedBy: "John Mathew",
         cleanedAt: new Date("2026-08-20T09:30:00.000Z").toISOString(),

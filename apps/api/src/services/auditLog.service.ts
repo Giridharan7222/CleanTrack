@@ -10,6 +10,7 @@ export interface AuditLogView {
   id: string;
   cleaningRecordId: string;
   changedBy: string;
+  changedById: string | null;
   changedAt: Date;
   action: AuditAction;
   changes: AuditChanges;
@@ -20,6 +21,7 @@ export function toView(log: AuditLog): AuditLogView {
     id: log.id,
     cleaningRecordId: log.cleaningRecordId,
     changedBy: log.changedBy,
+    changedById: log.changedById,
     changedAt: log.changedAt,
     action: log.action,
     changes: log.changes,

@@ -3,7 +3,7 @@
  *
  * Responsibilities, all of them small:
  *   - prefix `/api` (Vite proxies it in dev; a reverse proxy would in production)
- *   - attach the acting user header
+ *   - send the session cookie
  *   - unwrap the `{ data }` envelope so callers work with plain values
  *   - turn an error envelope into a typed `ApiError` that carries the field map
  *
@@ -14,9 +14,6 @@
 import type { Paginated } from "@/types/api";
 
 const API_PREFIX = "/api";
-
-/** Where the current user id is kept, so a reload preserves the selection. */
-const USER_STORAGE_KEY = "cleantrack.userId";
 
 export class ApiError extends Error {
   readonly code: string;
@@ -30,24 +27,6 @@ export class ApiError extends Error {
     this.status = status;
     this.code = code;
     this.fields = fields;
-  }
-}
-
-export function getCurrentUserId(): string | null {
-  try {
-    return localStorage.getItem(USER_STORAGE_KEY);
-  } catch {
-    // Private browsing and blocked site data both throw here. Falling back to
-    // the API's default user is the right outcome, not an error worth surfacing.
-    return null;
-  }
-}
-
-export function setCurrentUserId(userId: string): void {
-  try {
-    localStorage.setItem(USER_STORAGE_KEY, userId);
-  } catch {
-    // The selection simply won't survive a reload; the app still works.
   }
 }
 
@@ -97,16 +76,17 @@ async function toApiError(response: Response): Promise<ApiError> {
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = "GET", body, params, signal } = options;
 
-  const userId = getCurrentUserId();
-
   let response: Response;
   try {
     response = await fetch(buildUrl(path, params), {
       method,
       signal,
+      // The session is an httpOnly cookie the browser attaches itself; there is
+      // no token for this code to hold, which is the point. `include` covers the
+      // case of the API being on a different origin.
+      credentials: "include",
       headers: {
         ...(body !== undefined && { "Content-Type": "application/json" }),
-        ...(userId && { "x-user-id": userId }),
       },
       ...(body !== undefined && { body: JSON.stringify(body) }),
     });
@@ -135,13 +115,11 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 async function requestPage<T>(path: string, options: RequestOptions = {}): Promise<Paginated<T>> {
   const { params, signal } = options;
 
-  const userId = getCurrentUserId();
-
   let response: Response;
   try {
     response = await fetch(buildUrl(path, params), {
       signal,
-      headers: { ...(userId && { "x-user-id": userId }) },
+      credentials: "include",
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") {

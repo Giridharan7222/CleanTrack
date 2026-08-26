@@ -1,11 +1,11 @@
 import "reflect-metadata";
 import express, { type Request, type Response } from "express";
 import cors from "cors";
+import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import { appConfig } from "./config/app";
 import database from "./config/database";
 import routes from "./routes";
-import { currentUser } from "./middleware/currentUser";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
 
 const app = express();
@@ -15,20 +15,25 @@ const app = express();
 app.use(helmet());
 
 // Only the configured front-end origin may call the API from a browser.
-// `x-user-id` is allowed explicitly because it is not a CORS-safelisted header
-// and carries the acting user (see middleware/currentUser.ts).
+//
+// `credentials: true` is required for the session cookie to be sent on
+// cross-origin requests. In both the dev and container setups the front-end
+// proxies /api on its own origin, so this path is a fallback for anyone
+// pointing a browser straight at the API — which is also why the origin is an
+// explicit value rather than a reflected wildcard: `*` is incompatible with
+// credentialed requests, and reflecting the caller's origin would defeat CORS.
 app.use(
   cors({
     origin: appConfig.webOrigin,
+    credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "x-user-id"],
+    allowedHeaders: ["Content-Type"],
   }),
 );
 
 // Bodies here are small forms; a low cap removes a trivial DoS vector.
 app.use(express.json({ limit: "100kb" }));
-
-app.use(currentUser);
+app.use(cookieParser());
 
 app.get("/health", (_req: Request, res: Response) => {
   res.json({ status: "ok" });

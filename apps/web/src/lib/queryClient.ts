@@ -45,5 +45,5 @@ export const queryKeys = {
   audit: {
     forRecord: (recordId: string) => ["audit", recordId] as const,
   },
-  users: ["users"] as const,
+  auth: ["auth", "me"] as const,
 };

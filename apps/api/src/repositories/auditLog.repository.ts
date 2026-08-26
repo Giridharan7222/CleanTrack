@@ -14,7 +14,10 @@ import { toOffset, type PageParams } from "../utils/pagination";
 
 export interface AuditLogAttributes {
   cleaningRecordId: string;
+  /** The actor's name, snapshotted at the time of the change. */
   changedBy: string;
+  /** The acting account, for durable traceability. */
+  changedById: string;
   action: AuditAction;
   changes: AuditChanges;
 }

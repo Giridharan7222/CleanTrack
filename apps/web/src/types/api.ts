@@ -54,15 +54,21 @@ export interface FieldChange {
 export interface AuditEntry {
   id: string;
   cleaningRecordId: string;
+  /** The actor's name as it stood when the change was made. */
   changedBy: string;
+  /** The acting account. Null only for rows predating authentication. */
+  changedById: string | null;
   changedAt: string;
   action: AuditAction;
   /** Only the fields that changed. */
   changes: Record<string, FieldChange>;
 }
 
+export type UserRole = "OPERATOR" | "QA" | "SUPERVISOR";
+
 export interface User {
   id: string;
   name: string;
-  role: string;
+  email: string;
+  role: UserRole;
 }

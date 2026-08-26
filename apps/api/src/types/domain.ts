@@ -17,3 +17,13 @@ export type CleaningStatus = (typeof CLEANING_STATUSES)[number];
 
 export const AUDIT_ACTIONS = ["CREATED", "UPDATED"] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+
+export const USER_ROLES = ["OPERATOR", "QA", "SUPERVISOR"] as const;
+export type UserRole = (typeof USER_ROLES)[number];
+
+/** How a role is written when shown to a person. */
+export const USER_ROLE_LABELS: Record<UserRole, string> = {
+  OPERATOR: "Cleaning Operator",
+  QA: "QA Verifier",
+  SUPERVISOR: "Production Supervisor",
+};

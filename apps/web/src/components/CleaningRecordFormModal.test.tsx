@@ -20,12 +20,13 @@ vi.mock("@/hooks/useCleaningRecords", () => ({
   useUpdateCleaningRecord: () => ({ mutateAsync: updateMutate, isPending: false }),
 }));
 
-vi.mock("@/hooks/useCurrentUser", () => ({
-  useCurrentUser: () => ({
-    currentUser: { id: "user-2", name: "David Chen", role: "QA Verifier" },
-    users: [],
-    setUser: vi.fn(),
+vi.mock("@/hooks/useAuth", () => ({
+  useAuth: () => ({
+    user: { id: "user-2", name: "David Chen", email: "david.chen@cleantrack.test", role: "QA" },
     isLoading: false,
+    signup: vi.fn(),
+    login: vi.fn(),
+    logout: vi.fn(),
   }),
 }));
 

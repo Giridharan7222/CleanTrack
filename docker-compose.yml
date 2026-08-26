@@ -63,6 +63,12 @@ services:
     environment:
       NODE_ENV: production
       PORT: 4000
+      # `:?` makes Compose refuse to start rather than fall back to a shared
+      # default. Read from the repo-root .env; generate one with:
+      #   openssl rand -base64 48
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (openssl rand -base64 48)}
+      SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-12}
+      BCRYPT_ROUNDS: ${BCRYPT_ROUNDS:-12}
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
       POSTGRES_DB: ${POSTGRES_DB:-cleantrack}
